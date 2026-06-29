@@ -1,0 +1,4109 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="description" content="Guerra de Pipas - duelo de pipas com apostas Cashout e Ganhador. Jogo mobile em HTML5.">
+    <title>Guerra de Pipas - Mobile &amp; F&iacute;sica Avan&ccedil;ada</title>
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: #131a24;
+            color: white;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            min-height: 100vh;
+            padding: 10px 0 20px;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #game-container {
+            position: relative;
+            width: min(800px, 100vw - 20px);
+            height: 420px;
+            max-height: 52vw;
+            border: 3px solid #ffcc00;
+            border-radius: 10px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+            background: black;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        #bg-image {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center 42%;
+            z-index: 1;
+        }
+
+        canvas {
+            position: absolute;
+            inset: 0;
+            display: block;
+            z-index: 3;
+            cursor: default;
+        }
+        canvas.can-cashout { cursor: pointer; }
+
+        #ui-overlay {
+            position: absolute;
+            top: 46px;
+            width: 100%;
+            text-align: center;
+            pointer-events: none;
+            z-index: 4;
+        }
+
+        #multiplier {
+            font-size: 3rem;
+            font-weight: bold;
+            text-shadow: 3px 3px 8px rgba(0,0,0,0.9);
+            color: #fff;
+        }
+
+        #cashout-locked {
+            display: none;
+            font-size: 0.95rem;
+            font-weight: bold;
+            color: #2ecc71;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.9);
+            margin-top: 4px;
+        }
+        #cashout-locked.visible { display: block; }
+
+        #status-text {
+            font-size: 1.1rem;
+            color: #ffcc00;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            margin-top: 3px;
+            text-transform: uppercase;
+        }
+
+        #previous-duels-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 10;
+            display: flex;
+            align-items: stretch;
+            min-height: 36px;
+            background: rgba(36, 42, 68, 0.82);
+            backdrop-filter: blur(6px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            overflow: hidden;
+        }
+
+        .previous-duels-label {
+            display: flex;
+            align-items: center;
+            padding: 0 18px;
+            min-height: 36px;
+            background: rgba(18, 22, 40, 0.95);
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            color: #fff;
+            white-space: nowrap;
+            text-transform: uppercase;
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            box-sizing: border-box;
+            width: max-content;
+            min-width: 152px;
+        }
+        .lbl-short { display: none; }
+
+        #history-container {
+            display: flex;
+            align-items: center;
+            flex: 1;
+            overflow-x: auto;
+            padding: 0 6px;
+            scrollbar-width: none;
+        }
+        #history-container::-webkit-scrollbar { display: none; }
+
+        .duel-separator {
+            color: rgba(255, 255, 255, 0.22);
+            font-size: 0.9rem;
+            font-weight: 300;
+            padding: 0 10px;
+            user-select: none;
+        }
+
+        .duel-item {
+            font-size: 0.88rem;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+            animation: pushIn 0.15s ease-out;
+        }
+        .duel-blue { color: #5ec8ff; }
+        .duel-red { color: #ff4757; }
+
+        #btn-cashout-float {
+            display: none;
+            position: absolute;
+            bottom: 34px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            padding: 16px 40px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            background: linear-gradient(180deg, #ff6b4a, #e74c3c);
+            color: white;
+            border: 3px solid #fff;
+            border-radius: 50px;
+            box-shadow: 0 4px 20px rgba(231,76,60,0.7), 0 0 30px rgba(255,100,50,0.4);
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            animation: cashoutPulse 1s ease-in-out infinite;
+            touch-action: manipulation;
+        }
+        @keyframes cashoutPulse {
+            0%, 100% { box-shadow: 0 4px 20px rgba(231,76,60,0.7), 0 0 20px rgba(255,100,50,0.3); }
+            50% { box-shadow: 0 4px 30px rgba(231,76,60,0.9), 0 0 40px rgba(255,100,50,0.6); }
+        }
+
+        #tap-hint {
+            display: none;
+            position: absolute;
+            bottom: 86px;
+            width: 100%;
+            text-align: center;
+            font-size: 0.7rem;
+            color: rgba(255,255,255,0.7);
+            z-index: 19;
+            pointer-events: none;
+        }
+
+        #controls {
+            margin-top: 6px;
+            width: min(800px, 100vw - 20px);
+            --pick-h: 28px;
+            --pick-fs: 0.62rem;
+            --bet-scale: 1.5;
+            background: rgba(10, 16, 28, 0.98);
+            border: 1px solid #1e293b;
+            border-radius: 8px;
+            padding: 8px 10px 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+        }
+
+        .bet-panel-top {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+        }
+        .bet-panel-top .wallet-mini {
+            margin: 0 !important;
+            font-size: 0.65rem !important;
+        }
+
+        .bet-panel-meta {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+        }
+
+        .repeat-inline {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.62rem;
+            color: #94a3b8;
+            cursor: pointer;
+            user-select: none;
+        }
+        .repeat-inline input {
+            cursor: pointer;
+            accent-color: #1488dc;
+            width: 13px;
+            height: 13px;
+        }
+
+        .quick-chips {
+            display: flex;
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .quick-chips button {
+            padding: 3px 10px;
+            font-size: 0.68rem;
+            font-weight: 800;
+            border-radius: 999px;
+            border: 1px solid #334155;
+            background: rgba(15, 23, 42, 0.9);
+            color: #94a3b8;
+            cursor: pointer;
+        }
+        .quick-chips button:hover:not(:disabled) {
+            border-color: #64748b;
+            color: #fff;
+        }
+        .quick-chips button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .bet-steps-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .bet-step {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .bet-step-title {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-size: 0.66rem;
+            font-weight: 800;
+            color: #e2e8f0;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            text-align: center;
+        }
+        .step-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #334155;
+            color: #ffcc00;
+            font-size: 0.62rem;
+            font-weight: 900;
+            flex-shrink: 0;
+        }
+        .bet-step.done .step-num {
+            background: #16a34a;
+            color: #fff;
+        }
+
+        .bet-cards {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        .bet-card {
+            border-radius: 6px;
+            border: 1px solid #1e293b;
+            background: rgba(8, 12, 22, 0.9);
+            overflow: hidden;
+            transition: border-color 0.15s, box-shadow 0.15s;
+            padding: calc(var(--pick-h) * 0.1875) calc(var(--pick-h) * 0.25);
+        }
+        .bet-card.enabled-cashout {
+            border-color: rgba(255, 204, 0, 0.5);
+            box-shadow: 0 0 12px rgba(255, 204, 0, 0.08);
+        }
+        .bet-card.enabled-ganhador {
+            border-color: rgba(20, 136, 220, 0.5);
+            box-shadow: 0 0 12px rgba(20, 136, 220, 0.08);
+        }
+
+        .bet-card-row {
+            display: flex;
+            align-items: center;
+            gap: calc(var(--pick-h) * 0.2);
+            flex-wrap: wrap;
+        }
+
+        .bet-card-toggle {
+            display: inline-flex;
+            align-items: center;
+            flex-shrink: 0;
+            cursor: pointer;
+            user-select: none;
+            min-width: calc(var(--pick-h) * 2.8);
+            border: none;
+            background: transparent;
+            padding: 0;
+        }
+        .bet-card-toggle strong {
+            font-size: calc(var(--pick-fs) * var(--bet-scale));
+            font-weight: 900;
+            color: #94a3b8;
+            letter-spacing: 0.03em;
+            line-height: 1;
+            white-space: nowrap;
+            transition: color 0.15s;
+        }
+        .bet-card.enabled-cashout .bet-card-toggle strong,
+        .bet-card.enabled-ganhador .bet-card-toggle strong {
+            color: #fff;
+        }
+        .bet-toggle-hidden {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            pointer-events: none;
+        }
+
+        .bet-card .bet-amount-input {
+            flex: 0 1 70px;
+            min-width: 54px;
+            max-width: 78px;
+            height: calc(var(--pick-h) * 0.85);
+            padding: 0 calc(var(--pick-h) * 0.18);
+            margin: 0;
+            gap: 3px;
+            border-radius: 6px;
+        }
+        .bet-card .bet-amount-input .currency {
+            font-size: calc(var(--pick-fs) * 0.82);
+        }
+        .bet-card .bet-amount-input input {
+            font-size: calc(var(--pick-fs) * 0.92);
+            text-align: right;
+        }
+        .bet-card .bet-amount-input input:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .bet-card-cashout:not(.enabled-cashout) .bet-amount-input,
+        .bet-card-ganhador:not(.enabled-ganhador) .bet-amount-input {
+            opacity: 0.55;
+        }
+
+        .bet-card .quick-chips {
+            display: flex;
+            gap: calc(var(--pick-h) * 0.12);
+            margin: 0;
+            flex-shrink: 0;
+        }
+        .bet-card .quick-chips button {
+            padding: calc(var(--pick-h) * 0.14) calc(var(--pick-h) * 0.22);
+            font-size: calc(var(--pick-fs) * 1.08);
+            font-weight: 800;
+            min-width: calc(var(--pick-h) * 2.1);
+            height: calc(var(--pick-h) * 1.05);
+            line-height: 1;
+        }
+
+        .bet-summary {
+            padding: 6px 8px;
+            border-radius: 6px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px dashed #334155;
+            font-size: 0.66rem;
+            color: #94a3b8;
+            line-height: 1.35;
+            text-align: center;
+        }
+        .bet-summary.ready {
+            border-style: solid;
+            border-color: rgba(34, 197, 94, 0.45);
+            color: #bbf7d0;
+            background: rgba(20, 83, 45, 0.2);
+        }
+        .bet-summary.confirmed {
+            border-color: rgba(37, 99, 235, 0.5);
+            color: #bfdbfe;
+            background: rgba(30, 58, 138, 0.25);
+        }
+        .bet-summary.error {
+            border-color: rgba(239, 68, 68, 0.45);
+            color: #fecaca;
+        }
+
+        .bet-side-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .side-pick {
+            flex: 1;
+            max-width: calc(var(--pick-h) * 3.7);
+            height: var(--pick-h);
+            border-radius: 8px;
+            font-size: var(--pick-fs);
+            font-weight: 900;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            transition: 0.15s;
+            border: 2px solid transparent;
+            padding: 0 calc(var(--pick-h) * 0.25);
+        }
+        .side-pick:disabled { opacity: 0.45; cursor: not-allowed; }
+        .side-pick.side-red {
+            background: rgba(220, 38, 38, 0.15);
+            border-color: rgba(255, 71, 87, 0.45);
+            color: #ff6b6b;
+        }
+        .side-pick.side-red.active {
+            background: linear-gradient(180deg, #ef4444, #dc2626);
+            border-color: #ff4757;
+            color: #fff;
+            box-shadow: 0 0 16px rgba(220, 38, 38, 0.45);
+        }
+        .side-pick.side-blue {
+            background: rgba(20, 136, 220, 0.12);
+            border-color: rgba(20, 136, 220, 0.45);
+            color: #5ec8ff;
+        }
+        .side-pick.side-blue.active {
+            background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+            border-color: #1488dc;
+            color: #fff;
+            box-shadow: 0 0 16px rgba(20, 136, 220, 0.45);
+        }
+
+        #btn-confirm-bet { display: none !important; }
+
+        .bet-panel-cashout-label {
+            display: none;
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            color: #64748b;
+            text-transform: uppercase;
+            text-align: center;
+        }
+
+        #controls.phase-cashout .bet-panel-top,
+        #controls.phase-cashout .bet-steps-wrap,
+        #controls.phase-cashout .bet-summary { display: none; }
+        #controls:not(.phase-cashout) .panel-sacar-wrap { display: none; }
+
+        .panel-sacar-wrap {
+            display: none;
+            flex-direction: column;
+            gap: 6px;
+        }
+        #controls.phase-cashout .panel-sacar-wrap { display: flex; }
+
+        .panel-sacar-hint {
+            font-size: 0.62rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: #64748b;
+            text-align: center;
+        }
+
+        .panel-sacar-btn {
+            width: 100%;
+            min-height: 50px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 10px 14px;
+            font-weight: 900;
+            letter-spacing: 0.04em;
+            transition: filter 0.15s, transform 0.1s;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+        }
+        .panel-sacar-btn:hover:not(:disabled) { filter: brightness(1.06); }
+        .panel-sacar-btn:active:not(:disabled) { transform: scale(0.99); }
+        .panel-sacar-btn:disabled { cursor: default; opacity: 0.92; }
+
+        .panel-sacar-btn.side-red {
+            background: linear-gradient(180deg, #ff6b6b 0%, #ef4444 45%, #dc2626 100%);
+            color: #fff;
+        }
+        .panel-sacar-btn.side-blue {
+            background: linear-gradient(180deg, #60a5fa 0%, #2563eb 45%, #1e40af 100%);
+            color: #fff;
+        }
+        .panel-sacar-btn.live {
+            animation: cashoutPulse 0.85s ease-in-out infinite;
+        }
+        .panel-sacar-btn.done {
+            background: linear-gradient(180deg, #4ade80, #16a34a);
+            color: #fff;
+            animation: none;
+        }
+
+        .panel-sacar-mult {
+            font-size: 1.15rem;
+            min-width: 3.2em;
+        }
+        .panel-sacar-label {
+            font-size: 0.95rem;
+            text-transform: uppercase;
+        }
+        .panel-sacar-val {
+            font-size: 0.88rem;
+            opacity: 0.95;
+        }
+
+        .bet-panel-cashout-bar,
+        .bet-panel-cashout-label { display: none !important; }
+
+        .panel-label {
+            display: block;
+            font-size: 0.62rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            color: #64748b;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+
+        .bet-amount-block { min-width: 0; flex: 1; }
+
+        .bet-amount-input {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(6, 10, 18, 0.95);
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 0 12px;
+            height: 42px;
+        }
+        .bet-amount-input .currency {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #94a3b8;
+        }
+        .bet-amount-input input {
+            flex: 1;
+            min-width: 0;
+            border: none;
+            background: transparent;
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 700;
+            text-align: right;
+        }
+        .bet-amount-input input:focus { outline: none; }
+        .bet-amount-input input:disabled { opacity: 0.45; }
+
+        .wallet-mini {
+            margin-top: 4px;
+            font-size: 0.65rem;
+            color: #475569;
+        }
+        .wallet-mini span {
+            color: #2ecc71;
+            font-weight: 800;
+        }
+
+        .bet-panel-cashout-bar {
+            display: flex;
+            height: 46px;
+            border-radius: 6px;
+            overflow: hidden;
+            filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.3));
+        }
+
+        .cashout-half {
+            flex: 1;
+            border: none;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 0 18px;
+            font-size: 0.95rem;
+            font-weight: 900;
+            letter-spacing: 0.03em;
+            cursor: pointer;
+            transition: filter 0.15s, transform 0.1s;
+            position: relative;
+        }
+        .cashout-half:hover:not(:disabled) { filter: brightness(1.06); }
+        .cashout-half:active:not(:disabled) { transform: scale(0.995); }
+        .cashout-half:disabled { opacity: 0.55; cursor: not-allowed; }
+
+        .cashout-blue {
+            background: linear-gradient(180deg, #60a5fa 0%, #2563eb 45%, #1e40af 100%);
+            color: #fff;
+            justify-content: flex-start;
+            clip-path: polygon(0 0, 100% 0, 93% 100%, 0 100%);
+            z-index: 2;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+        }
+        .cashout-red {
+            background: linear-gradient(180deg, #ff6b6b 0%, #ef4444 45%, #dc2626 100%);
+            color: #1a0a0a;
+            justify-content: flex-end;
+            clip-path: polygon(7% 0, 100% 0, 100% 100%, 0 100%);
+            margin-left: -5%;
+            z-index: 1;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+        .cashout-half.live {
+            animation: cashoutPulse 0.9s ease-in-out infinite;
+        }
+        .cashout-half.confirmed-red {
+            box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5), 0 0 20px rgba(220, 38, 38, 0.5);
+        }
+        .cashout-half.confirmed-blue {
+            box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45), 0 0 20px rgba(20, 136, 220, 0.5);
+        }
+
+        .kite-icon {
+            width: 22px;
+            height: 22px;
+            flex-shrink: 0;
+        }
+        .cashout-red .kite-icon { fill: #1a0a0a; }
+        .cashout-blue .kite-icon { fill: #fff; }
+
+        .cashout-text {
+            white-space: nowrap;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+        }
+
+        #btn-confirm-main,
+        #btn-cashout, #btn-status-display, #btn-repeat-bet { display: none !important; }
+        #btn-cashout.active-cashout {
+            animation: cashoutPulse 1s ease-in-out infinite;
+            cursor: pointer;
+        }
+        #sound-toggle {
+            position: absolute;
+            top: 44px;
+            right: 10px;
+            z-index: 15;
+            background: rgba(15,23,42,0.8);
+            border: 1px solid #475569;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            font-size: 1rem;
+            cursor: pointer;
+            color: white;
+        }
+
+        #rules-btn {
+            position: absolute;
+            top: 44px;
+            left: 10px;
+            z-index: 15;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid #475569;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            font-size: 0.95rem;
+            font-weight: 800;
+            cursor: pointer;
+            color: #ffcc00;
+            line-height: 1;
+            touch-action: manipulation;
+        }
+
+        .rules-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .rules-modal.hidden { display: none; }
+
+        .rules-modal-backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.72);
+            backdrop-filter: blur(4px);
+        }
+
+        .rules-modal-panel {
+            position: relative;
+            width: min(440px, 100%);
+            max-height: min(85vh, 640px);
+            overflow-y: auto;
+            background: linear-gradient(180deg, #1a2236 0%, #0c1018 100%);
+            border: 1px solid rgba(255, 204, 0, 0.35);
+            border-radius: 12px;
+            padding: 18px 18px 16px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .rules-close {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 30px;
+            height: 30px;
+            border: 1px solid #475569;
+            border-radius: 50%;
+            background: rgba(15, 23, 42, 0.9);
+            color: #fff;
+            font-size: 1.2rem;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        .rules-modal-panel h3 {
+            margin: 0 36px 14px 0;
+            color: #ffcc00;
+            font-size: 1.05rem;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .rules-content {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            font-size: 0.82rem;
+            line-height: 1.45;
+            color: #cbd5e1;
+        }
+
+        .rules-section {
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .rules-section h4 {
+            margin: 0 0 6px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: #fff;
+        }
+
+        .rules-section p {
+            margin: 0 0 6px;
+        }
+        .rules-section p:last-child { margin-bottom: 0; }
+
+        .rules-section ul {
+            margin: 0;
+            padding-left: 18px;
+        }
+        .rules-section li { margin-bottom: 4px; }
+        .rules-section li:last-child { margin-bottom: 0; }
+
+        .rules-tag {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.03em;
+        }
+        .rules-tag.cashout { background: rgba(255, 204, 0, 0.18); color: #ffcc00; }
+        .rules-tag.ganhador { background: rgba(20, 136, 220, 0.18); color: #5ec8ff; }
+
+        @keyframes pushIn {
+            from { transform: scale(0.9); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        #winners-board {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 12;
+            display: flex;
+            align-items: stretch;
+            min-height: 28px;
+            max-height: 28px;
+            background: linear-gradient(180deg, rgba(35, 28, 22, 0.88), rgba(12, 10, 8, 0.96));
+            border-top: 1px solid rgba(255, 180, 100, 0.18);
+            overflow: hidden;
+            pointer-events: auto;
+        }
+
+        .winners-board-head {
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+            padding: 0 14px;
+            background: rgba(8, 8, 10, 0.95);
+            font-size: 0.62rem;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            color: #fff;
+            white-space: nowrap;
+            text-transform: uppercase;
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .winners-board-list {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            flex: 1;
+            min-width: 0;
+            overflow-x: auto;
+            overflow-y: hidden;
+            padding: 0 4px;
+            scrollbar-width: none;
+        }
+        .winners-board-list::-webkit-scrollbar { display: none; }
+
+        .winners-row {
+            display: inline-flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 5px;
+            padding: 0 12px;
+            border-bottom: none;
+            border-right: 1px solid rgba(255, 255, 255, 0.08);
+            font-size: 0.62rem;
+            white-space: nowrap;
+            flex-shrink: 0;
+            height: 28px;
+            animation: pushIn 0.2s ease-out;
+        }
+        .winners-row:last-child { border-right: none; }
+        .winners-row.is-player {
+            background: rgba(255, 204, 0, 0.08);
+        }
+        .winners-row.rank-1 {
+            background: rgba(220, 38, 38, 0.12);
+        }
+        .winners-row.rank-2 {
+            background: rgba(139, 92, 246, 0.1);
+        }
+
+        .winners-name {
+            color: #cbd5e1;
+            font-weight: 700;
+            max-width: 88px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .winners-row.is-player .winners-name {
+            color: #ffcc00;
+            font-weight: 800;
+        }
+
+        .winners-bet {
+            color: rgba(255, 255, 255, 0.82);
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .winners-type {
+            font-weight: 900;
+            white-space: nowrap;
+            font-size: 0.58rem;
+        }
+        .winners-type.type-c { color: #fb923c; }
+        .winners-type.type-g { color: #5ec8ff; }
+
+        .winners-mult {
+            color: #4ade80;
+            font-weight: 800;
+            white-space: nowrap;
+            font-size: 0.62rem;
+        }
+
+        .winners-empty {
+            display: flex;
+            align-items: center;
+            padding: 0 12px;
+            color: rgba(255, 255, 255, 0.38);
+            font-size: 0.58rem;
+            white-space: nowrap;
+        }
+
+        @media (max-width: 820px) {
+            body {
+                padding: max(8px, env(safe-area-inset-top, 0px)) 0 calc(16px + env(safe-area-inset-bottom, 0px));
+            }
+            h2 {
+                font-size: 1rem !important;
+                margin: 0 0 6px !important;
+                letter-spacing: 1px !important;
+            }
+            #game-container {
+                width: min(100vw - 16px, 800px);
+                height: min(52vw, calc(100vh - 320px));
+                min-height: 200px;
+                border-width: 2px;
+            }
+            canvas { width: 100% !important; height: 100% !important; }
+            #controls {
+                width: min(100vw - 16px, 800px);
+                --pick-h: 26px;
+                --pick-fs: 0.58rem;
+                padding: 7px 9px calc(7px + env(safe-area-inset-bottom, 0px));
+                gap: 6px;
+            }
+            .bet-cards { grid-template-columns: 1fr; }
+            .bet-panel-top {
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+            }
+            .bet-side-row {
+                flex-direction: row;
+                justify-content: center;
+                gap: 8px;
+            }
+            .side-pick {
+                max-width: none;
+            }
+            .bet-step-title { font-size: 0.62rem; }
+            .bet-card .bet-amount-input input { font-size: 16px; }
+            .bet-summary { font-size: 0.62rem; padding: 5px 7px; }
+            .bet-amount-input input { font-size: 16px; }
+            .bet-panel-cashout-bar { height: 42px; }
+            .cashout-half { font-size: 0.72rem; padding: 0 10px; gap: 6px; }
+            .kite-icon { width: 16px; height: 16px; }
+            #multiplier { font-size: 1.6rem; }
+            #status-text { font-size: 0.68rem; }
+            #ui-overlay { top: 24px; }
+            #previous-duels-bar { min-height: 20px; }
+            .previous-duels-label {
+                font-size: 0.48rem;
+                padding: 0 6px;
+                min-width: 0;
+                min-height: 20px;
+                letter-spacing: 0.03em;
+            }
+            .previous-duels-label .lbl-full { display: none; }
+            .previous-duels-label .lbl-short { display: inline; }
+            .duel-item { font-size: 0.58rem; }
+            .duel-separator { font-size: 0.62rem; padding: 0 4px; }
+            #history-container { padding: 0 3px; }
+            #winners-board { min-height: 18px; max-height: 18px; }
+            .winners-board-head {
+                font-size: 0.46rem;
+                padding: 0 6px;
+            }
+            .winners-board-head .lbl-full { display: none; }
+            .winners-board-head .lbl-short { display: inline; }
+            .winners-row { font-size: 0.48rem; padding: 0 5px; gap: 3px; height: 18px; }
+            .winners-name { max-width: 52px; }
+            .winners-type { font-size: 0.44rem; }
+            .winners-mult { font-size: 0.48rem; }
+            .winners-empty { font-size: 0.46rem; padding: 0 6px; }
+            #sound-toggle { top: 22px; right: 6px; width: 24px; height: 24px; font-size: 0.75rem; }
+            #rules-btn { top: 22px; left: 6px; width: 24px; height: 24px; font-size: 0.82rem; }
+            .rules-modal-panel { padding: 14px 14px 12px; }
+            .rules-modal-panel h3 { font-size: 0.92rem; }
+            .rules-content { font-size: 0.76rem; gap: 10px; }
+            .rules-section { padding: 8px 10px; }
+            .rules-section h4 { font-size: 0.72rem; }
+            #btn-cashout-float {
+                padding: 12px 28px;
+                font-size: 0.9rem;
+                bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+            }
+            #tap-hint { bottom: 66px; font-size: 0.62rem; }
+            .quick-chips button { padding: 4px 8px; font-size: 0.62rem; }
+        }
+
+        @media (max-width: 380px) {
+            #controls {
+                --pick-h: 24px;
+                --pick-fs: 0.55rem;
+            }
+            .side-pick { letter-spacing: 0.03em; }
+            #multiplier { font-size: 1.35rem; }
+            #previous-duels-bar { min-height: 18px; }
+            .previous-duels-label { font-size: 0.44rem; padding: 0 4px; min-height: 18px; }
+            #winners-board { min-height: 16px; max-height: 16px; }
+            .winners-row { height: 16px; font-size: 0.44rem; padding: 0 4px; }
+            .winners-name { max-width: 44px; }
+            #ui-overlay { top: 22px; }
+            #sound-toggle { top: 20px; width: 22px; height: 22px; }
+            #rules-btn { top: 20px; left: 4px; width: 22px; height: 22px; font-size: 0.75rem; }
+            #btn-cashout-float { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+        }
+
+        /* Splash — logo da empresa antes do jogo */
+        body.splash-active { overflow: hidden; }
+        #splash-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(ellipse at center, #1a2436 0%, #0a0e14 70%);
+            cursor: pointer;
+            animation: splashFadeIn 0.6s ease-out;
+        }
+        #splash-screen.splash-hide {
+            animation: splashFadeOut 0.55s ease-in forwards;
+            pointer-events: none;
+        }
+        @keyframes splashFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes splashFadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+        .splash-inner {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            padding: 24px;
+            text-align: center;
+        }
+        .splash-presents {
+            margin: 0;
+            font-size: 0.75rem;
+            letter-spacing: 0.35em;
+            text-transform: uppercase;
+            color: rgba(255, 204, 0, 0.65);
+        }
+        #splash-video {
+            max-width: min(320px, 85vw);
+            max-height: 55vh;
+            object-fit: contain;
+            background: transparent;
+            filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.45));
+            animation: splashLogoIn 0.9s ease-out 0.15s both;
+        }
+        #splash-video.is-hidden { display: none; }
+        #splash-fallback {
+            display: none;
+            font-size: clamp(1.4rem, 6vw, 2rem);
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            color: #ffcc00;
+            text-shadow: 0 4px 16px rgba(255, 204, 0, 0.25);
+            animation: splashLogoIn 0.9s ease-out 0.15s both;
+        }
+        #splash-fallback.is-visible { display: block; }
+        @keyframes splashLogoIn {
+            from { opacity: 0; transform: scale(0.92) translateY(8px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        #splash-skip {
+            position: absolute;
+            bottom: max(24px, env(safe-area-inset-bottom, 24px));
+            right: 20px;
+            padding: 8px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.06);
+            color: rgba(255, 255, 255, 0.55);
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+        #splash-skip:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    </style>
+</head>
+<body>
+
+    <div id="splash-screen" aria-hidden="true">
+        <div class="splash-inner">
+            <p class="splash-presents">Apresenta</p>
+            <video id="splash-video" playsinline muted preload="auto" aria-label="Logo animado da empresa"></video>
+            <div id="splash-fallback">SUA EMPRESA</div>
+        </div>
+        <button type="button" id="splash-skip">Pular</button>
+    </div>
+
+    <h2 style="margin:2px 0 5px;color:#ffcc00;letter-spacing:1.5px;font-size:1.3rem;">GUERRA DE PIPAS</h2>
+
+    <div id="game-container">
+        <img id="bg-image" src="guerra-de-linha-bg.png" alt="Laje com garotos empinar pipas">
+
+        <button id="rules-btn" type="button" title="Regras do jogo" aria-label="Regras do jogo">?</button>
+        <button id="sound-toggle" title="Som">&#128266;</button>
+
+        <div id="previous-duels-bar">
+            <div class="previous-duels-label"><span class="lbl-full">Duelos Anteriores</span><span class="lbl-short">Ant.</span></div>
+            <div id="history-container"></div>
+        </div>
+
+        <div id="ui-overlay">
+            <div id="multiplier">PR&Oacute;XIMA RODADA</div>
+            <div id="cashout-locked"></div>
+            <div id="status-text">Digite o valor e confirme sua aposta</div>
+        </div>
+
+        <div id="tap-hint">Toque na tela para SACAR</div>
+        <button id="btn-cashout-float" onclick="cashout()">SACAR</button>
+        <canvas id="gameCanvas" width="800" height="420"></canvas>
+
+        <div id="winners-board">
+            <div class="winners-board-head"><span class="lbl-full">Ganhadores</span><span class="lbl-short">Ganh.</span></div>
+            <div id="winners-board-list" class="winners-board-list">
+                <div class="winners-empty">Aguardando rodada...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="controls" class="phase-lobby">
+        <div class="bet-panel-top">
+            <div class="wallet-mini">Carteira: <span id="wallet-balance">R$ 100,00</span></div>
+            <label class="repeat-inline">
+                <input type="checkbox" id="toggle-repeat">
+                <span>Repetir aposta</span>
+            </label>
+        </div>
+
+        <div class="bet-steps-wrap">
+            <div id="step-pipa" class="bet-step">
+                <div class="bet-step-title"><span class="step-num">1</span> Pipa</div>
+                <div class="bet-side-row">
+                    <button type="button" id="pick-blue" class="side-pick side-blue">AZUL</button>
+                    <button type="button" id="pick-red" class="side-pick side-red">VERMELHA</button>
+                </div>
+            </div>
+
+            <div id="step-tipos" class="bet-step">
+                <div class="bet-step-title"><span class="step-num">2</span> Aposta</div>
+                <div class="bet-cards">
+                    <div id="bet-mode-cashout" class="bet-card bet-card-cashout">
+                        <div class="bet-card-row">
+                            <input type="checkbox" id="toggle-cashout-bet" class="bet-toggle-hidden" tabindex="-1" aria-hidden="true">
+                            <button type="button" class="bet-card-toggle" id="btn-toggle-cashout">
+                                <strong>Cashout</strong>
+                            </button>
+                            <div class="bet-amount-input">
+                                <span class="currency">R$</span>
+                                <input type="number" id="bet-cashout-amount" value="0" min="0" max="500" step="0.01" placeholder="0,00" oninput="onPriceInput('cashout')">
+                            </div>
+                            <div class="quick-chips">
+                                <button type="button" onclick="setQuickChip(1, 'cashout')">1,00</button>
+                                <button type="button" onclick="setQuickChip(5, 'cashout')">5,00</button>
+                                <button type="button" onclick="setQuickChip(10, 'cashout')">10,00</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="bet-mode-ganhador" class="bet-card bet-card-ganhador">
+                        <div class="bet-card-row">
+                            <input type="checkbox" id="toggle-ganhador-bet" class="bet-toggle-hidden" tabindex="-1" aria-hidden="true">
+                            <button type="button" class="bet-card-toggle" id="btn-toggle-ganhador">
+                                <strong>Ganhador</strong>
+                            </button>
+                            <div class="bet-amount-input">
+                                <span class="currency">R$</span>
+                                <input type="number" id="bet-final-amount" value="0" min="0" max="500" step="0.01" placeholder="0,00" oninput="onPriceInput('final')">
+                            </div>
+                            <div class="quick-chips">
+                                <button type="button" onclick="setQuickChip(1, 'final')">1,00</button>
+                                <button type="button" onclick="setQuickChip(5, 'final')">5,00</button>
+                                <button type="button" onclick="setQuickChip(10, 'final')">10,00</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="bet-summary" class="bet-summary">Passo 1: escolha AZUL ou VERMELHA</div>
+
+        <div class="panel-sacar-wrap">
+            <div class="panel-sacar-hint" id="panel-sacar-hint">Toque para sacar antes do corte</div>
+            <button type="button" id="btn-panel-sacar" class="panel-sacar-btn">
+                <span class="panel-sacar-mult" id="panel-sacar-mult">1.00x</span>
+                <span class="panel-sacar-label">SACAR</span>
+                <span class="panel-sacar-val" id="panel-sacar-val">R$ 0,00</span>
+            </button>
+        </div>
+
+        <div class="bet-panel-cashout-label">SACAR</div>
+        <div class="bet-panel-cashout-bar">
+            <button type="button" id="panel-cashout-blue" class="cashout-half cashout-blue">
+                <svg class="kite-icon" viewBox="0 0 24 28" aria-hidden="true"><path d="M12 1 L22 9 L12 26 L2 9 Z"/></svg>
+                <span class="cashout-text" id="panel-cashout-blue-label">SACAR</span>
+            </button>
+            <button type="button" id="panel-cashout-red" class="cashout-half cashout-red">
+                <span class="cashout-text" id="panel-cashout-red-label">SACAR</span>
+                <svg class="kite-icon" viewBox="0 0 24 28" aria-hidden="true"><path d="M12 1 L22 9 L12 26 L2 9 Z"/></svg>
+            </button>
+        </div>
+
+        <button type="button" id="btn-confirm-main">confirmar</button>
+        <button id="btn-repeat-bet" onclick="repeatLastBet()">Repetir</button>
+        <button id="btn-status-display" onclick="confirmBet()">Confirmar</button>
+        <button id="btn-cashout" onclick="cashout()">CASHOUT</button>
+    </div>
+
+    <div id="rules-modal" class="rules-modal hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+        <div class="rules-modal-backdrop" id="rules-backdrop"></div>
+        <div class="rules-modal-panel">
+            <button type="button" class="rules-close" id="rules-close" aria-label="Fechar regras">&times;</button>
+            <h3 id="rules-title">Regras do Jogo</h3>
+            <div class="rules-content">
+                <div class="rules-section">
+                    <h4>Como funciona</h4>
+                    <p>Dois garotos empinar pipas em duelo. O multiplicador sobe enquanto as linhas resistem. Quando uma linha estoura, a rodada termina.</p>
+                </div>
+                <div class="rules-section">
+                    <h4>Antes do duelo</h4>
+                    <ul>
+                        <li>Escolha a pipa <strong style="color:#5ec8ff">AZUL</strong> ou <strong style="color:#ff6b6b">VERMELHA</strong>.</li>
+                        <li>Ative <span class="rules-tag cashout">Cashout</span> e/ou <span class="rules-tag ganhador">Ganhador</span> e informe o valor.</li>
+                        <li>Aposta m&iacute;nima: <strong>R$ 1,00</strong> &middot; m&aacute;xima: <strong>R$ 500,00</strong>.</li>
+                        <li>Voc&ecirc; tem cerca de <strong>10 segundos</strong> antes de cada duelo para apostar.</li>
+                    </ul>
+                </div>
+                <div class="rules-section">
+                    <h4><span class="rules-tag cashout">Cashout</span></h4>
+                    <p>Durante o duelo, o multiplicador sobe. Toque em <strong>SACAR</strong> antes da linha estourar para garantir:</p>
+                    <p><strong>ganho = valor apostado &times; multiplicador no momento do saque</strong></p>
+                    <p>Se a linha estourar antes do saque, voc&ecirc; perde essa aposta.</p>
+                    <p>Se voc&ecirc; sacar e a <strong>sua pipa vencer</strong> o duelo no final, ganha <strong>b&ocirc;nus de 1,50&times;</strong> sobre o valor do saque (total efetivo = saque &times; 1,5).</p>
+                </div>
+                <div class="rules-section">
+                    <h4><span class="rules-tag ganhador">Ganhador</span></h4>
+                    <p>Aposte na pipa que vencer o duelo. Se acertar, recebe <strong>1,90&times;</strong> o valor apostado.</p>
+                    <p>Esta aposta vale at&eacute; o fim da rodada, mesmo depois de um cashout.</p>
+                </div>
+                <div class="rules-section">
+                    <h4>Dicas</h4>
+                    <ul>
+                        <li>Marque <strong>Repetir aposta</strong> para usar a mesma configura&ccedil;&atilde;o na pr&oacute;xima rodada.</li>
+                        <li>As barras no topo e na base mostram duelos anteriores e ganhadores da rodada.</li>
+                        <li>Os resultados s&atilde;o simulados para entretenimento.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        'use strict';
+
+        const CONFIG = {
+            MIN_BET: 1,
+            MAX_BET: 500,
+            HOUSE_EDGE: 0.04,
+            INSTANT_CRASH_CHANCE: 0.03,
+            MAX_CRASH: 1000,
+            CRASH_DECIMALS: 4,
+            DISPLAY_CRASH_DECIMALS: 2,
+            GANHADOR_ODDS: 1.9,
+            CASHOUT_PIPA_WIN_BONUS: 1.5,
+            LOBBY_TIME: 10,
+            SLOWMO_DURATION: 0.45,
+            SLOWMO_SCALE: 0.25,
+            WINNERS_TOP: 8,
+            SIM_PLAYERS_MIN: 20,
+            SIM_PLAYERS_MAX: 38,
+            SPLASH_VIDEO: 'logo-empresa.mp4',
+            SPLASH_VIDEO_POSTER: '',
+            SPLASH_VIDEO_MUTED: true,
+            SPLASH_COMPANY_NAME: 'SUA EMPRESA',
+            SPLASH_MAX_MS: 12000,
+            SPLASH_EVERY_TIME: false
+        };
+        const SPLASH_STORAGE_KEY = 'guerraDePipas_splashSeen';
+
+        const SIM_PLAYER_NAMES = [
+            'user123', 'pipa_pro', 'linha_fina', 'moleque_sp', 'kite_king', 'azulzinha',
+            'vermelhao', 'rabiola', 'estirante', 'pipa_louca', 'guerreiro', 'rolo_forte',
+            'corte_seco', 'maestria', 'pipa_x', 'linha_dura', 'vento_sul', 'campeao_rj',
+            'fio_de_ouro', 'pipa_mestre', 'duelo_top', 'sacador', 'ganhador99', 'pipa_br',
+            'kitegirl', 'boy_sp', 'linha_ret', 'pipa_zn', 'corte_jr', 'fly_high',
+            'pipa_007', 'roda_pipa', 'top_linha', 'pipa_game', 'cashout_pro', 'verde_luck'
+        ];
+
+        function secureRandomFloat() {
+            const buf = new Uint32Array(1);
+            crypto.getRandomValues(buf);
+            return buf[0] / 4294967296;
+        }
+
+        function secureRandomFloatExclusive() {
+            let r = secureRandomFloat();
+            if (r <= 0) r = 1 / 4294967296;
+            if (r >= 1) r = 1 - 1 / 4294967296;
+            return r;
+        }
+
+        function secureRandomInt(max) {
+            const buf = new Uint32Array(1);
+            crypto.getRandomValues(buf);
+            return Math.floor((buf[0] / 4294967296) * max);
+        }
+
+        function quantizeCrash(val) {
+            const factor = Math.pow(10, CONFIG.CRASH_DECIMALS);
+            return Math.round(val * factor) / factor;
+        }
+
+        function formatMultiplier(val) {
+            return (parseFloat(val) || 1).toFixed(CONFIG.DISPLAY_CRASH_DECIMALS);
+        }
+
+        function sampleCrashPoint() {
+            const instantChance = CONFIG.INSTANT_CRASH_CHANCE * (0.75 + secureRandomFloat() * 0.5);
+            if (secureRandomFloat() < instantChance) {
+                return quantizeCrash(1);
+            }
+
+            const roll = secureRandomFloatExclusive();
+            const raw = (1 - CONFIG.HOUSE_EDGE) / roll;
+            const roundCap = CONFIG.MAX_CRASH * (0.35 + secureRandomFloat() * 0.65);
+            const crash = Math.min(Math.max(1, raw), roundCap);
+
+            if (secureRandomInt(1_000_000) < 8000) {
+                const rareBoost = 1.08 + secureRandomFloat() * 0.42;
+                return quantizeCrash(Math.min(crash * rareBoost, CONFIG.MAX_CRASH));
+            }
+
+            return quantizeCrash(crash);
+        }
+
+        function sampleDuelWinner() {
+            const blueThreshold = 470000 + secureRandomInt(60001);
+            return secureRandomInt(1_000_000) < blueThreshold ? 'blue' : 'red';
+        }
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const multiplierEl = document.getElementById('multiplier');
+        const cashoutLockedEl = document.getElementById('cashout-locked');
+        const statusEl = document.getElementById('status-text');
+        const btnStatus = document.getElementById('btn-status-display');
+        const btnCashout = document.getElementById('btn-cashout');
+        const btnCashoutFloat = document.getElementById('btn-cashout-float');
+        const btnRepeat = document.getElementById('btn-repeat-bet');
+        const tapHint = document.getElementById('tap-hint');
+        const walletEl = document.getElementById('wallet-balance');
+        const toggleRepeat = document.getElementById('toggle-repeat');
+        const inputBetCashout = document.getElementById('bet-cashout-amount');
+        const inputBetFinal = document.getElementById('bet-final-amount');
+        const btnConfirmMain = document.getElementById('btn-confirm-main');
+        const betSummaryEl = document.getElementById('bet-summary');
+        const controlsEl = document.getElementById('controls');
+        const stepPipa = document.getElementById('step-pipa');
+        const stepTipos = document.getElementById('step-tipos');
+        const toggleCashoutBet = document.getElementById('toggle-cashout-bet');
+        const toggleGanhadorBet = document.getElementById('toggle-ganhador-bet');
+        const betModeCashout = document.getElementById('bet-mode-cashout');
+        const betModeGanhador = document.getElementById('bet-mode-ganhador');
+        const btnToggleCashout = document.getElementById('btn-toggle-cashout');
+        const btnToggleGanhador = document.getElementById('btn-toggle-ganhador');
+        const btnPanelSacar = document.getElementById('btn-panel-sacar');
+        const panelSacarMult = document.getElementById('panel-sacar-mult');
+        const panelSacarVal = document.getElementById('panel-sacar-val');
+        const panelSacarHint = document.getElementById('panel-sacar-hint');
+        const pickRed = document.getElementById('pick-red');
+        const pickBlue = document.getElementById('pick-blue');
+        const panelCashoutRed = document.getElementById('panel-cashout-red');
+        const panelCashoutBlue = document.getElementById('panel-cashout-blue');
+        const panelCashoutRedLabel = document.getElementById('panel-cashout-red-label');
+        const panelCashoutBlueLabel = document.getElementById('panel-cashout-blue-label');
+        const historyContainer = document.getElementById('history-container');
+        const winnersBoardList = document.getElementById('winners-board-list');
+        const soundToggle = document.getElementById('sound-toggle');
+        const rulesBtn = document.getElementById('rules-btn');
+        const rulesModal = document.getElementById('rules-modal');
+        const rulesClose = document.getElementById('rules-close');
+        const rulesBackdrop = document.getElementById('rules-backdrop');
+
+        let balance = 100;
+        let runningCashoutBet = 0;
+        let runningFinalBet = 0;
+        let runningModeCashout = false;
+        let runningModeFinal = false;
+        let hasBetInRound = false;
+        let betConfirmed = false;
+        let userDidCashout = false;
+        let cashoutMultiplier = null;
+
+        let animFrameId = null;
+        let lastFrameTime = 0;
+        let lobbyTimeLeft = 0;
+        let isPlaying = false;
+        let isInLobby = false;
+        let inCutScene = false;
+        let roundSettled = false;
+
+        let currentMultiplier = 1;
+        let crashPoint = 1;
+        let roundId = '---';
+        let roundDuelPace = 1;
+        let roundWobblePhase = 0;
+        let roundCutStyle = 0;
+        let time = 0;
+        let lobbyProgress = 0;
+        let lobbyDurationTotal = 10;
+
+        let modeCashoutActive = false;
+        let modeFinalActive = false;
+        let selectedSide = null;
+        let winningSide = null;
+
+        let showExplosion = false;
+        let explosionParticles = [];
+        let cutTimeCounter = 0;
+        let slowMoTimer = 0;
+        let sparkPhase = 0;
+        let cutLineAnchorA = null;
+        let cutLineAnchorB = null;
+
+        let gameHistory = [];
+        let lastBetConfig = null;
+        let roundWinners = [];
+        let simRoomBets = [];
+        let lastRoundWinnersTop = [];
+
+        let battleX = 400;
+        let battleY = 110;
+
+        const kiteA = {
+            x: 0, y: 0,
+            color: '#1488dc',
+            sailAlpha: 0.94,
+            frameColor: '#c9a227',
+            rabiolaColor: '#f4f4ef',
+            borderTop: '#22c55e',
+            borderSide: '#38bdf8'
+        };
+        const kiteB = {
+            x: 0, y: 0,
+            color: '#dc2626',
+            sailAlpha: 0.94,
+            frameColor: '#c9a227',
+            rabiolaColor: '#f4f4ef',
+            borderTop: '#eab308',
+            borderSide: '#f87171'
+        };
+
+        const GAROTO_LEFT = { footX: 52, footY: 408 };
+        const GAROTO_RIGHT = { footX: 748, footY: 408 };
+        const KITE_LOBBY_A_END = { x: 358, y: 108 };
+        const KITE_LOBBY_B_END = { x: 442, y: 108 };
+        const KITE_DRAW_SCALE = 0.92;
+
+        const BACKGROUND_KITES = [
+            { x: 88, y: 42, color: '#9333ea', borderTop: '#c084fc', borderSide: '#7e22ce', rabiolaColor: '#e9d5ff', phase: 0.0, scale: 0.26, rot: -0.12, swayX: 14, swayY: 10, swaySpeed: 1.15, pullAmp: 5, pullSpeed: 0.75 },
+            { x: 248, y: 58, color: '#ca8a04', borderTop: '#fde047', borderSide: '#a16207', rabiolaColor: '#fef3c7', phase: 1.4, scale: 0.22, rot: 0.06, swayX: 11, swayY: 8, swaySpeed: 0.95, pullAmp: 4, pullSpeed: 0.9 },
+            { x: 402, y: 32, color: '#0d9488', borderTop: '#5eead4', borderSide: '#0f766e', rabiolaColor: '#ccfbf1', phase: 2.6, scale: 0.24, rot: -0.04, swayX: 12, swayY: 9, swaySpeed: 1.05, pullAmp: 6, pullSpeed: 0.82 },
+            { x: 562, y: 48, color: '#ea580c', borderTop: '#fdba74', borderSide: '#c2410c', rabiolaColor: '#ffedd5', phase: 3.8, scale: 0.25, rot: 0.1, swayX: 13, swayY: 11, swaySpeed: 1.2, pullAmp: 5, pullSpeed: 0.88 },
+            { x: 718, y: 36, color: '#db2777', borderTop: '#f9a8d4', borderSide: '#be185d', rabiolaColor: '#fce7f3', phase: 5.1, scale: 0.23, rot: -0.08, swayX: 10, swayY: 9, swaySpeed: 1.08, pullAmp: 4, pullSpeed: 0.78 }
+        ];
+
+        // --- SOUND (Web Audio: ambiente + hip hop; criancas so no corte) ---
+        let audioCtx = null;
+        let soundEnabled = true;
+        let audioMaster = null;
+        let ambientBus = null;
+        let sfxBus = null;
+        let ambienceRunning = false;
+        let windNode = null;
+        let windGain = null;
+        let musicGain = null;
+        let musicLoopId = null;
+        let musicBarIndex = 0;
+        let musicNextBarTime = 0;
+        const MUSIC_BPM = 92;
+        const MUSIC_BEAT = 60 / MUSIC_BPM;
+        const HIP_HOP_ROOTS = [55.0, 55.0, 49.0, 52.0];
+
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            audioMaster = audioCtx.createGain();
+            audioMaster.gain.value = 0.9;
+            audioMaster.connect(audioCtx.destination);
+            ambientBus = audioCtx.createGain();
+            ambientBus.gain.value = 0.6;
+            ambientBus.connect(audioMaster);
+            sfxBus = audioCtx.createGain();
+            sfxBus.gain.value = 0.75;
+            sfxBus.connect(audioMaster);
+        }
+
+        function createNoiseBuffer(seconds, kind) {
+            const sr = audioCtx.sampleRate;
+            const buf = audioCtx.createBuffer(1, Math.floor(sr * seconds), sr);
+            const data = buf.getChannelData(0);
+            let brown = 0;
+            for (let i = 0; i < data.length; i++) {
+                const white = Math.random() * 2 - 1;
+                if (kind === 'brown') {
+                    brown = (brown + 0.02 * white) / 1.02;
+                    data[i] = brown * 4.5;
+                } else {
+                    data[i] = white * 0.35;
+                }
+            }
+            return buf;
+        }
+
+        function startRooftopWind() {
+            if (!soundEnabled || !audioCtx || windNode) return;
+            windNode = audioCtx.createBufferSource();
+            windNode.buffer = createNoiseBuffer(3, 'brown');
+            windNode.loop = true;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = 280;
+            filter.Q.value = 0.35;
+            windGain = audioCtx.createGain();
+            windGain.gain.value = 0.018;
+            windNode.connect(filter);
+            filter.connect(windGain);
+            windGain.connect(ambientBus);
+            windNode.start();
+        }
+
+        function playHipHopKick(when, level) {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(165, when);
+            osc.frequency.exponentialRampToValueAtTime(42, when + 0.11);
+            g.gain.setValueAtTime(0.0001, when);
+            g.gain.linearRampToValueAtTime(level, when + 0.004);
+            g.gain.exponentialRampToValueAtTime(0.0001, when + 0.28);
+            osc.connect(g);
+            g.connect(musicGain);
+            osc.start(when);
+            osc.stop(when + 0.3);
+
+            const click = audioCtx.createBufferSource();
+            click.buffer = createNoiseBuffer(0.02, 'white');
+            const hp = audioCtx.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.value = 900;
+            const cg = audioCtx.createGain();
+            cg.gain.setValueAtTime(level * 0.35, when);
+            cg.gain.exponentialRampToValueAtTime(0.0001, when + 0.025);
+            click.connect(hp);
+            hp.connect(cg);
+            cg.connect(musicGain);
+            click.start(when);
+            click.stop(when + 0.03);
+        }
+
+        function playHipHopSnare(when, level) {
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = createNoiseBuffer(0.12, 'white');
+            const bp = audioCtx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.value = 1800;
+            bp.Q.value = 0.7;
+            const ng = audioCtx.createGain();
+            ng.gain.setValueAtTime(level, when);
+            ng.gain.exponentialRampToValueAtTime(0.0001, when + 0.14);
+            noise.connect(bp);
+            bp.connect(ng);
+            ng.connect(musicGain);
+            noise.start(when);
+            noise.stop(when + 0.16);
+
+            const body = audioCtx.createOscillator();
+            const bg = audioCtx.createGain();
+            body.type = 'triangle';
+            body.frequency.setValueAtTime(220, when);
+            body.frequency.exponentialRampToValueAtTime(160, when + 0.06);
+            bg.gain.setValueAtTime(level * 0.45, when);
+            bg.gain.exponentialRampToValueAtTime(0.0001, when + 0.1);
+            body.connect(bg);
+            bg.connect(musicGain);
+            body.start(when);
+            body.stop(when + 0.12);
+        }
+
+        function playHipHopHiHat(when, level, open) {
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = createNoiseBuffer(open ? 0.08 : 0.035, 'white');
+            const hp = audioCtx.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.value = 6200;
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(level, when);
+            g.gain.exponentialRampToValueAtTime(0.0001, when + (open ? 0.07 : 0.035));
+            noise.connect(hp);
+            hp.connect(g);
+            g.connect(musicGain);
+            noise.start(when);
+            noise.stop(when + (open ? 0.09 : 0.04));
+        }
+
+        function playHipHop808(when, dur, rootFreq) {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(rootFreq, when);
+            osc.frequency.linearRampToValueAtTime(rootFreq * 0.98, when + dur * 0.6);
+            g.gain.setValueAtTime(0.0001, when);
+            g.gain.linearRampToValueAtTime(0.055, when + 0.02);
+            g.gain.setValueAtTime(0.042, when + dur * 0.55);
+            g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+            osc.connect(g);
+            g.connect(musicGain);
+            osc.start(when);
+            osc.stop(when + dur + 0.05);
+        }
+
+        function playHipHopStab(when, rootFreq) {
+            [1, 1.25, 1.5].forEach(function (ratio, i) {
+                const osc = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                osc.type = 'square';
+                osc.frequency.value = rootFreq * 2 * ratio;
+                g.gain.setValueAtTime(0.0001, when);
+                g.gain.linearRampToValueAtTime(0.012 * (1 - i * 0.2), when + 0.008);
+                g.gain.exponentialRampToValueAtTime(0.0001, when + 0.12);
+                osc.connect(g);
+                g.connect(musicGain);
+                osc.start(when);
+                osc.stop(when + 0.14);
+            });
+        }
+
+        function playHipHopBar(when, rootFreq) {
+            const b = MUSIC_BEAT;
+            const barLen = b * 4;
+            const barNum = musicBarIndex;
+
+            playHipHopKick(when, 0.24);
+            playHipHopKick(when + b * 2.5, 0.13);
+            playHipHopKick(when + b * 3, 0.19);
+
+            playHipHopSnare(when + b, 0.17);
+            playHipHopSnare(when + b * 3, 0.17);
+
+            for (let i = 0; i < 8; i++) {
+                const t = when + i * b * 0.5;
+                const accent = i % 2 === 0;
+                playHipHopHiHat(t, accent ? 0.048 : 0.032, false);
+            }
+            playHipHopHiHat(when + b * 3.75, 0.04, true);
+
+            playHipHop808(when, barLen * 0.92, rootFreq);
+
+            if (barNum % 2 === 0) {
+                playHipHopStab(when + b * 0.5, rootFreq);
+            }
+            if (barNum % 4 === 2) {
+                playHipHopStab(when + b * 2.5, rootFreq * 1.059);
+            }
+        }
+
+        function scheduleMusicLoop() {
+            if (!ambienceRunning || !audioCtx || !musicGain) return;
+            const t = audioCtx.currentTime;
+            while (musicNextBarTime < t + 1.8) {
+                playHipHopBar(
+                    musicNextBarTime,
+                    HIP_HOP_ROOTS[musicBarIndex % HIP_HOP_ROOTS.length]
+                );
+                musicBarIndex++;
+                musicNextBarTime += MUSIC_BEAT * 4;
+            }
+            musicLoopId = setTimeout(scheduleMusicLoop, 900);
+        }
+
+        function startHipHopMusic() {
+            if (!soundEnabled || !audioCtx || musicGain) return;
+            musicGain = audioCtx.createGain();
+            musicGain.gain.value = 0.78;
+            const lp = audioCtx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.value = 9200;
+            const hp = audioCtx.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.value = 38;
+            const comp = audioCtx.createDynamicsCompressor();
+            comp.threshold.value = -18;
+            comp.ratio.value = 3.2;
+            comp.attack.value = 0.006;
+            comp.release.value = 0.14;
+            musicGain.connect(comp);
+            comp.connect(lp);
+            lp.connect(hp);
+            hp.connect(ambientBus);
+            musicBarIndex = 0;
+            musicNextBarTime = audioCtx.currentTime + 0.08;
+            scheduleMusicLoop();
+        }
+
+        const LAJE_SHOUTS = {
+            credo: {
+                pan: -0.32,
+                vol: 0.088,
+                pitchMul: 0.98,
+                bus: 'sfx',
+                syllables: [
+                    { p0: 360, p1: 480, p2: 520, vowel: 'E', dur: 0.16, noise: 0.16, plosive: true },
+                    { p0: 520, p1: 780, p2: 860, vowel: 'E', dur: 0.22, noise: 0.12 },
+                    { p0: 860, p1: 900, p2: 820, vowel: 'O', dur: 0.58, noise: 0.1, hold: true }
+                ]
+            },
+            relo: {
+                pan: 0.35,
+                vol: 0.082,
+                pitchMul: 1.06,
+                bus: 'sfx',
+                syllables: [
+                    { p0: 500, p1: 660, p2: 700, vowel: 'E', dur: 0.11, noise: 0.13, plosive: true },
+                    { p0: 690, p1: 600, p2: 390, vowel: 'O', dur: 0.45, noise: 0.11 }
+                ]
+            }
+        };
+
+        const CHILD_VOWELS = {
+            A: { f1: 980, f2: 3200, f3: 4300 },
+            E: { f1: 640, f2: 2850, f3: 4000 },
+            I: { f1: 380, f2: 3400, f3: 4200 },
+            O: { f1: 540, f2: 1180, f3: 3700 },
+            U: { f1: 430, f2: 920, f3: 3500 }
+        };
+
+        let childVoiceBus = null;
+
+        function ensureChildVoiceBus() {
+            if (childVoiceBus || !audioCtx) return;
+            childVoiceBus = audioCtx.createGain();
+            childVoiceBus.gain.value = 1.15;
+            const comp = audioCtx.createDynamicsCompressor();
+            comp.threshold.value = -24;
+            comp.knee.value = 12;
+            comp.ratio.value = 3.5;
+            comp.attack.value = 0.004;
+            comp.release.value = 0.12;
+            childVoiceBus.connect(comp);
+            comp.connect(ambientBus);
+        }
+
+        function synthChildSyllable(when, syl, pan, vol, bus) {
+            if (!audioCtx) return;
+            ensureChildVoiceBus();
+            bus = bus || childVoiceBus;
+
+            const vowel = CHILD_VOWELS[syl.vowel] || CHILD_VOWELS.A;
+            const dur = syl.dur;
+            const p0 = syl.p0;
+            const p1 = syl.p1 != null ? syl.p1 : p0;
+            const p2 = syl.p2 != null ? syl.p2 : p1;
+            const noiseAmt = syl.noise != null ? syl.noise : 0.08;
+
+            const fund = audioCtx.createOscillator();
+            fund.type = 'triangle';
+            fund.frequency.setValueAtTime(p0, when);
+            fund.frequency.linearRampToValueAtTime(p1, when + dur * 0.42);
+            fund.frequency.linearRampToValueAtTime(p2, when + dur * 0.94);
+
+            const harm = audioCtx.createOscillator();
+            harm.type = 'sine';
+            harm.frequency.setValueAtTime(p0 * 2.02, when);
+            harm.frequency.linearRampToValueAtTime(p1 * 2.02, when + dur * 0.42);
+            harm.frequency.linearRampToValueAtTime(p2 * 2.02, when + dur * 0.94);
+
+            const sourceMix = audioCtx.createGain();
+            sourceMix.gain.value = 1;
+            const harmGain = audioCtx.createGain();
+            harmGain.gain.value = 0.32;
+            fund.connect(sourceMix);
+            harm.connect(harmGain);
+            harmGain.connect(sourceMix);
+
+            const formantMix = audioCtx.createGain();
+            formantMix.gain.value = 1;
+            [
+                { freq: vowel.f1, q: 7, amp: 0.55 },
+                { freq: vowel.f2, q: 9, amp: 0.35 },
+                { freq: vowel.f3, q: 6, amp: 0.2 }
+            ].forEach(function (formant) {
+                const bp = audioCtx.createBiquadFilter();
+                bp.type = 'bandpass';
+                bp.frequency.value = formant.freq * (0.97 + Math.random() * 0.06);
+                bp.Q.value = formant.q;
+                const fg = audioCtx.createGain();
+                fg.gain.value = formant.amp;
+                sourceMix.connect(bp);
+                bp.connect(fg);
+                fg.connect(formantMix);
+            });
+
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = createNoiseBuffer(dur + 0.05, 'white');
+            const nBp = audioCtx.createBiquadFilter();
+            nBp.type = 'bandpass';
+            nBp.frequency.value = vowel.f2 * 0.92;
+            nBp.Q.value = 1.8;
+            const nGain = audioCtx.createGain();
+            nGain.gain.value = noiseAmt;
+            noise.connect(nBp);
+            nBp.connect(nGain);
+            nGain.connect(formantMix);
+
+            if (syl.plosive) {
+                const plosive = audioCtx.createBufferSource();
+                plosive.buffer = createNoiseBuffer(0.04, 'white');
+                const plF = audioCtx.createBiquadFilter();
+                plF.type = 'bandpass';
+                plF.frequency.value = 1800;
+                plF.Q.value = 0.8;
+                const plG = audioCtx.createGain();
+                plG.gain.setValueAtTime(0.14, when);
+                plG.gain.exponentialRampToValueAtTime(0.0001, when + 0.035);
+                plosive.connect(plF);
+                plF.connect(plG);
+                plG.connect(formantMix);
+                plosive.start(when);
+                plosive.stop(when + 0.04);
+            }
+
+            const vibrato = audioCtx.createOscillator();
+            vibrato.frequency.value = 5.2 + Math.random() * 2.4;
+            const vibratoGain = audioCtx.createGain();
+            vibratoGain.gain.value = p0 * (syl.hold ? 0.018 : 0.032);
+            vibrato.connect(vibratoGain);
+            vibratoGain.connect(fund.frequency);
+            vibratoGain.connect(harm.frequency);
+
+            const env = audioCtx.createGain();
+            env.gain.setValueAtTime(0.0001, when);
+            env.gain.linearRampToValueAtTime(vol, when + (syl.plosive ? 0.006 : 0.014));
+            if (syl.hold) {
+                env.gain.setValueAtTime(vol * 0.95, when + dur * 0.2);
+                env.gain.setValueAtTime(vol * 0.88, when + dur * 0.75);
+            } else {
+                env.gain.setValueAtTime(vol * 0.9, when + dur * 0.55);
+            }
+            env.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+
+            const panner = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+            formantMix.connect(env);
+            if (panner) {
+                panner.pan.value = pan;
+                env.connect(panner);
+                panner.connect(bus);
+            } else {
+                env.connect(bus);
+            }
+
+            fund.start(when);
+            harm.start(when);
+            vibrato.start(when);
+            noise.start(when);
+            fund.stop(when + dur + 0.04);
+            harm.stop(when + dur + 0.04);
+            vibrato.stop(when + dur + 0.04);
+            noise.stop(when + dur + 0.04);
+        }
+
+        function scaleSyllables(syllables, mul) {
+            return syllables.map(function (s) {
+                return {
+                    p0: s.p0 * mul,
+                    p1: s.p1 * mul,
+                    p2: s.p2 * mul,
+                    vowel: s.vowel,
+                    dur: s.dur,
+                    noise: s.noise,
+                    plosive: s.plosive,
+                    hold: s.hold
+                };
+            });
+        }
+
+        function synthChildShout(when, cfg, opts) {
+            opts = opts || {};
+            const pan = opts.pan != null ? opts.pan : cfg.pan;
+            const vol = opts.vol != null ? opts.vol : cfg.vol;
+            const pitchMul = (cfg.pitchMul || 1) * (opts.pitchMul || 1) * (0.96 + Math.random() * 0.08);
+            const bus = cfg.bus === 'sfx' ? sfxBus : childVoiceBus;
+            const syllables = scaleSyllables(cfg.syllables, pitchMul);
+            let t = when;
+            syllables.forEach(function (syl) {
+                synthChildSyllable(t, syl, pan, vol, bus);
+                t += syl.dur * 0.78;
+            });
+            return t - when;
+        }
+
+        function synthChildLaugh(when, pan, vol) {
+            if (!audioCtx) return;
+            const bursts = 3 + Math.floor(Math.random() * 3);
+            for (let i = 0; i < bursts; i++) {
+                const pitch = 0.9 + Math.random() * 0.25;
+                synthChildSyllable(when + i * (0.085 + Math.random() * 0.055), {
+                    p0: 510 * pitch,
+                    p1: (660 + Math.random() * 140) * pitch,
+                    p2: (590 + Math.random() * 90) * pitch,
+                    vowel: Math.random() < 0.65 ? 'A' : 'I',
+                    dur: 0.06 + Math.random() * 0.05,
+                    noise: 0.13 + Math.random() * 0.07
+                }, pan + (Math.random() - 0.5) * 0.12, vol * (0.8 + Math.random() * 0.35), sfxBus);
+            }
+        }
+
+        function playCutCrowdReaction() {
+            if (!soundEnabled) return;
+            initAudio();
+            if (!audioCtx) return;
+            const base = audioCtx.currentTime;
+
+            [
+                { key: 'credo', t: 0, pan: -0.58, vol: 0.086, pitch: 0.93 },
+                { key: 'relo', t: 0.14, pan: 0.5, vol: 0.08, pitch: 1.08 },
+                { key: 'credo', t: 0.32, pan: 0.18, vol: 0.072, pitch: 1.14 },
+                { key: 'relo', t: 0.48, pan: -0.38, vol: 0.076, pitch: 0.88 },
+                { key: 'credo', t: 0.65, pan: 0.65, vol: 0.064, pitch: 1.0 },
+                { key: 'relo', t: 0.82, pan: -0.7, vol: 0.058, pitch: 0.92 }
+            ].forEach(function (shout) {
+                const cfg = LAJE_SHOUTS[shout.key];
+                if (cfg) {
+                    synthChildShout(base + shout.t, cfg, {
+                        pan: shout.pan,
+                        vol: shout.vol,
+                        pitchMul: shout.pitch
+                    });
+                }
+            });
+
+            [
+                { t: 0.2, pan: -0.75, vol: 0.058 },
+                { t: 0.38, pan: 0.72, vol: 0.055 },
+                { t: 0.55, pan: -0.12, vol: 0.052 },
+                { t: 0.72, pan: 0.82, vol: 0.05 },
+                { t: 0.9, pan: -0.48, vol: 0.046 },
+                { t: 1.08, pan: 0.28, vol: 0.044 }
+            ].forEach(function (laugh) {
+                synthChildLaugh(base + laugh.t, laugh.pan, laugh.vol);
+            });
+        }
+
+        function startPeriferiaAmbience() {
+            if (!soundEnabled || !audioCtx || ambienceRunning) return;
+            ambienceRunning = true;
+            startRooftopWind();
+            startHipHopMusic();
+        }
+
+        function stopPeriferiaAmbience() {
+            ambienceRunning = false;
+            if (musicLoopId) { clearTimeout(musicLoopId); musicLoopId = null; }
+            if (windNode) { try { windNode.stop(); } catch (e) {} windNode = null; windGain = null; }
+            if (musicGain) {
+                musicGain.disconnect();
+                musicGain = null;
+            }
+        }
+
+        function startWind() {
+            initAudio();
+            startPeriferiaAmbience();
+        }
+
+        function stopWind() {
+            stopPeriferiaAmbience();
+        }
+
+        function playCutSound() {
+            if (!soundEnabled) return;
+            initAudio();
+            if (!audioCtx) {
+                playCutCrowdReaction();
+                return;
+            }
+            const when = audioCtx.currentTime;
+
+            const snap = audioCtx.createOscillator();
+            const snapG = audioCtx.createGain();
+            snap.type = 'sine';
+            snap.frequency.setValueAtTime(3200, when);
+            snap.frequency.exponentialRampToValueAtTime(180, when + 0.08);
+            snapG.gain.setValueAtTime(0.18, when);
+            snapG.gain.exponentialRampToValueAtTime(0.0001, when + 0.12);
+            snap.connect(snapG);
+            snapG.connect(sfxBus);
+            snap.start(when);
+            snap.stop(when + 0.14);
+
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = createNoiseBuffer(0.08, 'white');
+            const hp = audioCtx.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.value = 2500;
+            const ng = audioCtx.createGain();
+            ng.gain.setValueAtTime(0.14, when);
+            ng.gain.exponentialRampToValueAtTime(0.0001, when + 0.07);
+            noise.connect(hp);
+            hp.connect(ng);
+            ng.connect(sfxBus);
+            noise.start(when);
+
+            const crowd = audioCtx.createBufferSource();
+            crowd.buffer = createNoiseBuffer(0.35, 'white');
+            const cbp = audioCtx.createBiquadFilter();
+            cbp.type = 'bandpass';
+            cbp.frequency.value = 650;
+            cbp.Q.value = 0.6;
+            const cg = audioCtx.createGain();
+            cg.gain.setValueAtTime(0.0001, when + 0.02);
+            cg.gain.linearRampToValueAtTime(0.04, when + 0.08);
+            cg.gain.exponentialRampToValueAtTime(0.0001, when + 0.45);
+            crowd.connect(cbp);
+            cbp.connect(cg);
+            cg.connect(ambientBus);
+            crowd.start(when + 0.02);
+            crowd.stop(when + 0.5);
+
+            playCutCrowdReaction();
+        }
+
+        function playCashoutSound() {
+            if (!soundEnabled || !audioCtx) return;
+            const when = audioCtx.currentTime;
+            [392, 494, 587].forEach(function (freq, i) {
+                const o = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                o.type = 'triangle';
+                o.frequency.value = freq;
+                g.gain.setValueAtTime(0.0001, when + i * 0.07);
+                g.gain.linearRampToValueAtTime(0.09, when + i * 0.07 + 0.02);
+                g.gain.exponentialRampToValueAtTime(0.0001, when + i * 0.07 + 0.22);
+                o.connect(g);
+                g.connect(sfxBus);
+                o.start(when + i * 0.07);
+                o.stop(when + i * 0.07 + 0.25);
+            });
+            const cuica = audioCtx.createOscillator();
+            const cuicaG = audioCtx.createGain();
+            cuica.type = 'sine';
+            cuica.frequency.setValueAtTime(520, when + 0.15);
+            cuica.frequency.exponentialRampToValueAtTime(280, when + 0.45);
+            cuicaG.gain.setValueAtTime(0.04, when + 0.15);
+            cuicaG.gain.exponentialRampToValueAtTime(0.0001, when + 0.5);
+            cuica.connect(cuicaG);
+            cuicaG.connect(sfxBus);
+            cuica.start(when + 0.15);
+            cuica.stop(when + 0.55);
+        }
+
+        soundToggle.addEventListener('click', () => {
+            initAudio();
+            soundEnabled = !soundEnabled;
+            soundToggle.textContent = soundEnabled ? '\u{1F50A}' : '\u{1F507}';
+            if (!soundEnabled) {
+                stopPeriferiaAmbience();
+            } else {
+                startPeriferiaAmbience();
+            }
+        });
+
+        function openRulesModal() {
+            rulesModal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeRulesModal() {
+            rulesModal.classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+
+        rulesBtn.addEventListener('click', openRulesModal);
+        rulesClose.addEventListener('click', closeRulesModal);
+        rulesBackdrop.addEventListener('click', closeRulesModal);
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !rulesModal.classList.contains('hidden')) closeRulesModal();
+        });
+
+        document.body.addEventListener('click', () => { initAudio(); startPeriferiaAmbience(); }, { once: true });
+
+        // --- BET LOGIC ---
+        window.updateWalletDisplay = function () {
+            walletEl.textContent = 'R$ ' + balance.toFixed(2).replace('.', ',');
+        };
+
+        function formatBetMoney(val) {
+            return 'R$ ' + (parseFloat(val) || 0).toFixed(2).replace('.', ',');
+        }
+
+        function pickSimNames(count) {
+            const pool = SIM_PLAYER_NAMES.slice();
+            const names = [];
+            for (let i = 0; i < count; i++) {
+                if (pool.length === 0) {
+                    names.push('jogador' + (1000 + secureRandomInt(9000)));
+                } else {
+                    const idx = secureRandomInt(pool.length);
+                    names.push(pool.splice(idx, 1)[0]);
+                }
+            }
+            return names;
+        }
+
+        function sampleSimBetAmount() {
+            const chips = [1, 2, 5, 10, 15, 25, 50, 75, 100, 150, 200, 300, 500];
+            const base = chips[secureRandomInt(chips.length)];
+            if (secureRandomInt(100) < 18) {
+                return Math.min(CONFIG.MAX_BET, base + secureRandomInt(5) * 5);
+            }
+            return base;
+        }
+
+        function sampleSimCashoutTarget(maxMult) {
+            const cap = Math.min(maxMult, CONFIG.MAX_CRASH * 0.85);
+            if (cap <= 1.05) return 1;
+            const t = secureRandomFloat();
+            const target = 1.05 + Math.pow(t, 1.35) * (cap - 1.05);
+            return quantizeCrash(target);
+        }
+
+        function generateSimRoomBets() {
+            simRoomBets = [];
+            const count = CONFIG.SIM_PLAYERS_MIN + secureRandomInt(CONFIG.SIM_PLAYERS_MAX - CONFIG.SIM_PLAYERS_MIN + 1);
+            const names = pickSimNames(count);
+            for (let i = 0; i < count; i++) {
+                const type = secureRandomInt(100) < 68 ? 'C' : 'G';
+                const side = secureRandomInt(2) === 0 ? 'blue' : 'red';
+                const bet = sampleSimBetAmount();
+                simRoomBets.push({
+                    name: names[i],
+                    side: side,
+                    type: type,
+                    bet: bet,
+                    targetMult: type === 'C' ? sampleSimCashoutTarget(crashPoint) : null,
+                    settled: false
+                });
+            }
+        }
+
+        function pushRoundWinner(entry) {
+            roundWinners.push({
+                name: entry.name,
+                bet: entry.bet,
+                type: entry.type,
+                mult: entry.mult,
+                payout: entry.payout,
+                side: entry.side,
+                isPlayer: !!entry.isPlayer
+            });
+        }
+
+        function getTopRoundWinners(limit) {
+            return roundWinners
+                .slice()
+                .sort(function (a, b) { return b.payout - a.payout; })
+                .slice(0, limit || CONFIG.WINNERS_TOP);
+        }
+
+        function renderWinnersBoard(entries) {
+            if (!entries || entries.length === 0) {
+                winnersBoardList.innerHTML = '<div class="winners-empty">Nenhum ganhador</div>';
+                return;
+            }
+
+            winnersBoardList.innerHTML = '';
+            entries.forEach(function (item, index) {
+                const row = document.createElement('div');
+                row.className = 'winners-row' +
+                    (item.isPlayer ? ' is-player' : '') +
+                    (index === 0 ? ' rank-1' : index === 1 ? ' rank-2' : '');
+
+                const name = document.createElement('span');
+                name.className = 'winners-name';
+                name.textContent = item.name;
+
+                const bet = document.createElement('span');
+                bet.className = 'winners-bet';
+                bet.textContent = formatBetMoney(item.bet);
+
+                const type = document.createElement('span');
+                type.className = 'winners-type ' + (item.type === 'C' ? 'type-c' : 'type-g');
+                type.textContent = item.type === 'C' ? '(C)' : '(G)';
+
+                const mult = document.createElement('span');
+                mult.className = 'winners-mult';
+                mult.textContent = '@ ' + formatMultiplier(item.mult) + 'x';
+
+                row.appendChild(name);
+                row.appendChild(bet);
+                row.appendChild(type);
+                row.appendChild(mult);
+                winnersBoardList.appendChild(row);
+            });
+        }
+
+        function refreshWinnersBoardLive() {
+            if (!isPlaying && !inCutScene) return;
+            renderWinnersBoard(getTopRoundWinners(CONFIG.WINNERS_TOP));
+        }
+
+        function updateSimWinnersLive() {
+            if (!isPlaying || crashPoint <= 1) return;
+            simRoomBets.forEach(function (sim) {
+                if (sim.settled || sim.type !== 'C') return;
+                if (currentMultiplier >= sim.targetMult) {
+                    sim.settled = true;
+                    pushRoundWinner({
+                        name: sim.name,
+                        bet: sim.bet,
+                        type: 'C',
+                        mult: sim.targetMult,
+                        payout: sim.bet * sim.targetMult,
+                        side: sim.side,
+                        isPlayer: false
+                    });
+                }
+            });
+            refreshWinnersBoardLive();
+        }
+
+        function settleSimGanhadorWinners() {
+            simRoomBets.forEach(function (sim) {
+                if (sim.settled || sim.type !== 'G') return;
+                if (sim.side === winningSide) {
+                    sim.settled = true;
+                    pushRoundWinner({
+                        name: sim.name,
+                        bet: sim.bet,
+                        type: 'G',
+                        mult: CONFIG.GANHADOR_ODDS,
+                        payout: sim.bet * CONFIG.GANHADOR_ODDS,
+                        side: sim.side,
+                        isPlayer: false
+                    });
+                }
+            });
+        }
+
+        function recordPlayerRoundWins() {
+            if (!hasBetInRound) return;
+            if (userDidCashout && runningCashoutBet > 0 && cashoutMultiplier !== null) {
+                const hasCashout = roundWinners.some(function (w) {
+                    return w.isPlayer && w.type === 'C';
+                });
+                if (!hasCashout) {
+                    pushRoundWinner({
+                        name: 'Voc\u00ea',
+                        bet: runningCashoutBet,
+                        type: 'C',
+                        mult: cashoutMultiplier,
+                        payout: runningCashoutBet * cashoutMultiplier,
+                        side: selectedSide,
+                        isPlayer: true
+                    });
+                }
+            }
+            if (runningModeFinal && runningFinalBet > 0 && selectedSide === winningSide) {
+                pushRoundWinner({
+                    name: 'Voc\u00ea',
+                    bet: runningFinalBet,
+                    type: 'G',
+                    mult: CONFIG.GANHADOR_ODDS,
+                    payout: runningFinalBet * CONFIG.GANHADOR_ODDS,
+                    side: selectedSide,
+                    isPlayer: true
+                });
+            }
+        }
+
+        function finalizeWinnersBoard() {
+            settleSimGanhadorWinners();
+            recordPlayerRoundWins();
+            lastRoundWinnersTop = getTopRoundWinners(CONFIG.WINNERS_TOP);
+            renderWinnersBoard(lastRoundWinnersTop);
+        }
+
+        function resetWinnersBoardForLobby() {
+            roundWinners = [];
+            simRoomBets = [];
+            if (lastRoundWinnersTop.length > 0) {
+                renderWinnersBoard(lastRoundWinnersTop);
+            } else {
+                renderWinnersBoard([]);
+            }
+        }
+
+        function initWinnersBoard() {
+            renderWinnersBoard([]);
+        }
+
+        function updateControlsPhase() {
+            const inCashoutPhase = isPlaying && runningModeCashout && hasBetInRound;
+            controlsEl.classList.toggle('phase-cashout', inCashoutPhase);
+            controlsEl.classList.toggle('phase-lobby', !isPlaying);
+            updateSacarButtonUI();
+        }
+
+        function updateSacarButtonUI() {
+            if (!btnPanelSacar) return;
+
+            const labelEl = btnPanelSacar.querySelector('.panel-sacar-label');
+            btnPanelSacar.classList.remove('side-red', 'side-blue', 'live', 'done');
+            btnPanelSacar.classList.add(selectedSide === 'red' ? 'side-red' : 'side-blue');
+
+            if (canCashoutNow()) {
+                const val = runningCashoutBet * currentMultiplier;
+                panelSacarMult.textContent = formatMultiplier(currentMultiplier) + 'x';
+                panelSacarVal.textContent = formatBetMoney(val);
+                panelSacarHint.textContent = 'Toque SACAR antes da pipa ser cortada';
+                labelEl.textContent = 'SACAR';
+                btnPanelSacar.disabled = false;
+                btnPanelSacar.classList.add('live');
+            } else if (isPlaying && runningModeCashout && userDidCashout && cashoutMultiplier !== null) {
+                const payout = runningCashoutBet * cashoutMultiplier;
+                panelSacarMult.textContent = formatMultiplier(cashoutMultiplier) + 'x';
+                panelSacarVal.textContent = formatBetMoney(payout);
+                panelSacarHint.textContent = 'Valor garantido nesta rodada';
+                labelEl.textContent = 'GANHOU';
+                btnPanelSacar.disabled = true;
+                btnPanelSacar.classList.add('done');
+            } else {
+                panelSacarMult.textContent = '1.00x';
+                panelSacarVal.textContent = 'R$ 0,00';
+                panelSacarHint.textContent = 'Toque para sacar antes do corte';
+                labelEl.textContent = 'SACAR';
+                btnPanelSacar.disabled = true;
+            }
+        }
+
+        function syncBetToggles(fromToggle) {
+            if (fromToggle === 'cashout' || fromToggle === 'all') {
+                if (!toggleCashoutBet.checked) {
+                    inputBetCashout.value = '0';
+                    modeCashoutActive = false;
+                } else {
+                    const val = parseFloat(inputBetCashout.value) || 0;
+                    modeCashoutActive = val >= CONFIG.MIN_BET;
+                }
+            }
+            if (fromToggle === 'final' || fromToggle === 'all') {
+                if (!toggleGanhadorBet.checked) {
+                    inputBetFinal.value = '0';
+                    modeFinalActive = false;
+                } else {
+                    const val = parseFloat(inputBetFinal.value) || 0;
+                    modeFinalActive = val >= CONFIG.MIN_BET;
+                }
+            }
+        }
+
+        function enableBetMode(mode) {
+            const toggle = mode === 'cashout' ? toggleCashoutBet : toggleGanhadorBet;
+            if (!toggle.checked) toggle.checked = true;
+        }
+
+        function toggleBetMode(mode) {
+            if (isPlaying || !isInLobby) return;
+            const toggle = mode === 'cashout' ? toggleCashoutBet : toggleGanhadorBet;
+            toggle.checked = !toggle.checked;
+            syncBetToggles(mode);
+            applyBetConfigUI();
+            checkValidation();
+        }
+
+        function tryAutoConfirmBet() {
+            if (isPlaying || !isInLobby) return;
+            if (isBetConfigValid()) {
+                if (!betConfirmed) saveLastBet();
+                betConfirmed = true;
+            } else {
+                betConfirmed = false;
+            }
+        }
+
+        function getOtherBetAmount(mode) {
+            if (mode === 'cashout') {
+                return toggleGanhadorBet.checked ? (parseFloat(inputBetFinal.value) || 0) : 0;
+            }
+            return toggleCashoutBet.checked ? (parseFloat(inputBetCashout.value) || 0) : 0;
+        }
+
+        function getMaxBetForMode(mode) {
+            return Math.min(CONFIG.MAX_BET, Math.max(0, balance - getOtherBetAmount(mode)));
+        }
+
+        function applyBetConfigUI() {
+            pickRed.classList.toggle('active', selectedSide === 'red');
+            pickBlue.classList.toggle('active', selectedSide === 'blue');
+            stepPipa.classList.toggle('done', !!selectedSide);
+            stepTipos.classList.toggle('done', toggleCashoutBet.checked || toggleGanhadorBet.checked);
+            betModeCashout.classList.toggle('enabled-cashout', toggleCashoutBet.checked);
+            betModeGanhador.classList.toggle('enabled-ganhador', toggleGanhadorBet.checked);
+            const lobbyInputs = !isPlaying && isInLobby;
+            inputBetCashout.disabled = !lobbyInputs;
+            inputBetFinal.disabled = !lobbyInputs;
+            btnToggleCashout.disabled = !lobbyInputs;
+            btnToggleGanhador.disabled = !lobbyInputs;
+            updateControlsPhase();
+        }
+
+        function updatePanelCashoutBar() {}
+
+        function pickSide(side) {
+            if (isPlaying || !isInLobby) return;
+            selectedSide = side;
+            applyBetConfigUI();
+            checkValidation();
+        }
+
+        pickRed.addEventListener('click', function () { pickSide('red'); });
+        pickBlue.addEventListener('click', function () { pickSide('blue'); });
+
+        panelCashoutRed.addEventListener('click', function () {
+            if (canCashoutNow() && selectedSide === 'red') cashout();
+        });
+        panelCashoutBlue.addEventListener('click', function () {
+            if (canCashoutNow() && selectedSide === 'blue') cashout();
+        });
+
+        btnToggleCashout.addEventListener('click', function () { toggleBetMode('cashout'); });
+        btnToggleGanhador.addEventListener('click', function () { toggleBetMode('final'); });
+        btnPanelSacar.addEventListener('click', function () {
+            if (canCashoutNow()) cashout();
+        });
+
+        inputBetCashout.addEventListener('focus', function () {
+            if (isPlaying || !isInLobby) return;
+            enableBetMode('cashout');
+            applyBetConfigUI();
+        });
+        inputBetFinal.addEventListener('focus', function () {
+            if (isPlaying || !isInLobby) return;
+            enableBetMode('final');
+            applyBetConfigUI();
+        });
+
+        window.setQuickChip = function (amount, mode) {
+            if (isPlaying || !isInLobby) return;
+            const isFinal = mode === 'final';
+            const input = isFinal ? inputBetFinal : inputBetCashout;
+
+            enableBetMode(isFinal ? 'final' : 'cashout');
+
+            const current = parseFloat(input.value) || 0;
+            const next = Math.min(current + amount, getMaxBetForMode(isFinal ? 'final' : 'cashout'));
+
+            input.value = next.toFixed(2);
+            if (isFinal) modeFinalActive = next >= CONFIG.MIN_BET;
+            else modeCashoutActive = next >= CONFIG.MIN_BET;
+
+            applyBetConfigUI();
+            checkValidation();
+        };
+
+        function describeBetSummary(bets) {
+            const parts = [];
+            if (bets.cashout > 0) parts.push('Cashout ' + formatBetMoney(bets.cashout));
+            if (bets.final > 0) parts.push('Ganhador ' + formatBetMoney(bets.final));
+            return parts.join(' + ');
+        }
+
+        function clampBet(val) {
+            if (isNaN(val) || val < 0) return 0;
+            return Math.min(Math.max(val, 0), CONFIG.MAX_BET);
+        }
+
+        function getBetValues() {
+            return {
+                cashout: toggleCashoutBet.checked ? clampBet(parseFloat(inputBetCashout.value)) : 0,
+                final: toggleGanhadorBet.checked ? clampBet(parseFloat(inputBetFinal.value)) : 0
+            };
+        }
+
+        function isBetConfigValid() {
+            const bets = getBetValues();
+            const total = bets.cashout + bets.final;
+            if (total <= 0) return false;
+            if (toggleCashoutBet.checked && bets.cashout < CONFIG.MIN_BET) return false;
+            if (toggleGanhadorBet.checked && bets.final < CONFIG.MIN_BET) return false;
+            if (total > balance) return false;
+            if (!selectedSide) return false;
+            if (!toggleCashoutBet.checked && !toggleGanhadorBet.checked) return false;
+            return true;
+        }
+
+        function setConfirmButtonState() {}
+
+        function setLobbyControlsEnabled(enabled) {
+            toggleCashoutBet.disabled = !enabled;
+            toggleGanhadorBet.disabled = !enabled;
+            pickRed.disabled = !enabled;
+            pickBlue.disabled = !enabled;
+            toggleRepeat.disabled = !enabled;
+            btnToggleCashout.disabled = !enabled;
+            btnToggleGanhador.disabled = !enabled;
+            inputBetCashout.disabled = !enabled;
+            inputBetFinal.disabled = !enabled;
+            document.querySelectorAll('.bet-card .quick-chips button').forEach(function (b) {
+                b.disabled = !enabled;
+            });
+        }
+
+        function canCashoutNow() {
+            return isPlaying && hasBetInRound && runningModeCashout && !userDidCashout && runningCashoutBet > 0;
+        }
+
+        function updateCashoutButtons() {
+            canvas.classList.toggle('can-cashout', canCashoutNow());
+            updateControlsPhase();
+        }
+
+        window.adjustBet = function (mode, dir) {
+            if (isPlaying || !isInLobby) return;
+            betConfirmed = false;
+            const input = mode === 'cashout' ? inputBetCashout : inputBetFinal;
+            let val = parseFloat(input.value) || 0;
+            val = Math.max(0, Math.min(CONFIG.MAX_BET, val + dir));
+            input.value = val.toFixed(2);
+            onPriceInput(mode);
+        };
+
+        window.setPanelQuickBet = function (mode, amount) {
+            if (isPlaying || !isInLobby) return;
+            betConfirmed = false;
+            const val = Math.min(amount, balance, CONFIG.MAX_BET);
+            if (mode === 'cashout') {
+                modeCashoutActive = val >= CONFIG.MIN_BET;
+                inputBetCashout.value = val >= CONFIG.MIN_BET ? val.toFixed(2) : '0.00';
+                if (!modeCashoutActive) inputBetCashout.value = '0.00';
+            } else {
+                modeFinalActive = val >= CONFIG.MIN_BET;
+                inputBetFinal.value = val >= CONFIG.MIN_BET ? val.toFixed(2) : '0.00';
+                if (!modeFinalActive) inputBetFinal.value = '0.00';
+            }
+            applyBetConfigUI();
+            checkValidation();
+        };
+
+        window.setQuickBet = function (amount) {
+            setPanelQuickBet(modeCashoutActive ? 'cashout' : 'final', amount === 'max' ? balance : amount);
+        };
+
+        function saveLastBet() {
+            const bets = getBetValues();
+            lastBetConfig = {
+                side: selectedSide,
+                cashoutActive: toggleCashoutBet.checked,
+                finalActive: toggleGanhadorBet.checked,
+                cashoutAmount: bets.cashout,
+                finalAmount: bets.final
+            };
+        }
+
+        window.repeatLastBet = function () {
+            if (!lastBetConfig || isPlaying || !isInLobby) return;
+            selectedSide = lastBetConfig.side;
+            toggleCashoutBet.checked = lastBetConfig.cashoutActive;
+            toggleGanhadorBet.checked = lastBetConfig.finalActive;
+            inputBetCashout.value = lastBetConfig.cashoutAmount.toFixed(2);
+            inputBetFinal.value = lastBetConfig.finalAmount.toFixed(2);
+            syncBetToggles('all');
+            modeCashoutActive = lastBetConfig.cashoutActive && lastBetConfig.cashoutAmount >= CONFIG.MIN_BET;
+            modeFinalActive = lastBetConfig.finalActive && lastBetConfig.finalAmount >= CONFIG.MIN_BET;
+            applyBetConfigUI();
+            betConfirmed = true;
+            checkValidation();
+        };
+
+        window.clearPanel = function (mode) {
+            if (isPlaying || !isInLobby) return;
+            betConfirmed = false;
+            if (mode === 'cashout') {
+                toggleCashoutBet.checked = false;
+                modeCashoutActive = false;
+                inputBetCashout.value = '0.00';
+            } else {
+                toggleGanhadorBet.checked = false;
+                modeFinalActive = false;
+                inputBetFinal.value = '0.00';
+            }
+            syncBetToggles(mode === 'cashout' ? 'cashout' : 'final');
+            applyBetConfigUI();
+            checkValidation();
+        };
+
+        window.toggleGameMode = function (mode) {
+            clearPanel(mode);
+        };
+
+        window.onPriceInput = function (mode) {
+            if (isPlaying || !isInLobby) return;
+            const input = mode === 'cashout' ? inputBetCashout : inputBetFinal;
+            const toggle = mode === 'cashout' ? toggleCashoutBet : toggleGanhadorBet;
+            const val = parseFloat(input.value) || 0;
+
+            if (val > 0) enableBetMode(mode);
+
+            const clamped = Math.min(val, getMaxBetForMode(mode));
+            if (clamped !== val) input.value = clamped.toFixed(2);
+
+            const active = toggle.checked && clamped >= CONFIG.MIN_BET;
+            if (mode === 'cashout') modeCashoutActive = active;
+            else modeFinalActive = active;
+
+            applyBetConfigUI();
+            checkValidation();
+        };
+
+        window.selectKite = function (side) {
+            if (isPlaying || !isInLobby) return;
+            selectedSide = side;
+            applyBetConfigUI();
+            checkValidation();
+        };
+
+        function checkValidation() {
+            if (isPlaying) {
+                updateControlsPhase();
+                return;
+            }
+            const bets = getBetValues();
+            const total = bets.cashout + bets.final;
+            let panelState = 'disabled';
+            let msg = 'Configure sua aposta';
+            let summary = 'Passo 1: escolha AZUL ou VERMELHA';
+
+            tryAutoConfirmBet();
+
+            if (!selectedSide) {
+                msg = 'Escolha sua pipa';
+                summary = 'Passo 1: toque em AZUL ou VERMELHA';
+            } else if (!toggleCashoutBet.checked && !toggleGanhadorBet.checked) {
+                msg = 'Toque em 1,00 / 5,00 / 10,00 ou digite o valor';
+                summary = 'Passo 2: escolha Cashout e/ou Ganhador';
+            } else if (toggleCashoutBet.checked && bets.cashout < CONFIG.MIN_BET) {
+                msg = 'Informe valor do cashout';
+                summary = 'Cashout - digite R$ ' + CONFIG.MIN_BET + ' ou mais';
+                panelState = 'error';
+            } else if (toggleGanhadorBet.checked && bets.final < CONFIG.MIN_BET) {
+                msg = 'Informe valor do ganhador';
+                summary = 'Ganhador - digite R$ ' + CONFIG.MIN_BET + ' ou mais';
+                panelState = 'error';
+            } else if (total > balance) {
+                msg = 'Saldo insuficiente';
+                summary = 'Total ' + formatBetMoney(total) + ' - carteira ' + formatBetMoney(balance);
+                panelState = 'error';
+            } else if (betConfirmed && isBetConfigValid()) {
+                hasBetInRound = true;
+                panelState = 'confirmed';
+                const pipa = selectedSide === 'red' ? 'VERMELHA' : 'AZUL';
+                msg = 'Aposta ativa! ' + Math.ceil(lobbyTimeLeft) + 's restantes';
+                summary = pipa + ' - ' + describeBetSummary(bets) + ' - Total ' + formatBetMoney(total);
+            }
+
+            statusEl.textContent = msg;
+            statusEl.style.color = panelState === 'confirmed' ? '#2ecc71' : (panelState === 'error' ? '#e74c3c' : '#ffcc00');
+            betSummaryEl.textContent = summary;
+            betSummaryEl.className = 'bet-summary' + (panelState === 'confirmed' ? ' confirmed' : panelState === 'error' ? ' error' : '');
+            applyBetConfigUI();
+        }
+
+        window.confirmBet = function () {
+            if (isPlaying || !isInLobby) return;
+            if (!isBetConfigValid()) return;
+            betConfirmed = true;
+            saveLastBet();
+            checkValidation();
+        };
+
+        // --- ROUND LOGIC ---
+        function getLobbyDuration() {
+            return CONFIG.LOBBY_TIME;
+        }
+
+        function getLobbyEase(t) {
+            t = Math.min(1, Math.max(0, t));
+            return t * t * (3 - 2 * t);
+        }
+
+        function generateRoundOutcome() {
+            const idBytes = crypto.getRandomValues(new Uint8Array(8));
+            const id = Array.from(idBytes).map(function (b) {
+                return b.toString(16).padStart(2, '0');
+            }).join('');
+
+            return {
+                crashPoint: sampleCrashPoint(),
+                winner: sampleDuelWinner(),
+                roundId: id,
+                duelPace: 0.68 + secureRandomFloat() * 0.72,
+                wobblePhase: secureRandomFloat() * Math.PI * 2,
+                cutStyle: secureRandomInt(1_000_000) / 1_000_000
+            };
+        }
+
+        function getDuelProgress() {
+            if (crashPoint <= 1) return currentMultiplier >= crashPoint ? 1 : 0;
+            return Math.min(1, Math.max(0, (currentMultiplier - 1) / (crashPoint - 1)));
+        }
+
+        function restoreLastBetForLobby() {
+            if (toggleRepeat.checked && lastBetConfig) {
+                selectedSide = lastBetConfig.side;
+                toggleCashoutBet.checked = lastBetConfig.cashoutActive;
+                toggleGanhadorBet.checked = lastBetConfig.finalActive;
+                inputBetCashout.value = lastBetConfig.cashoutAmount.toFixed(2);
+                inputBetFinal.value = lastBetConfig.finalAmount.toFixed(2);
+                syncBetToggles('all');
+                modeCashoutActive = lastBetConfig.cashoutActive && lastBetConfig.cashoutAmount >= CONFIG.MIN_BET;
+                modeFinalActive = lastBetConfig.finalActive && lastBetConfig.finalAmount >= CONFIG.MIN_BET;
+                betConfirmed = true;
+            } else {
+                selectedSide = null;
+                toggleCashoutBet.checked = false;
+                toggleGanhadorBet.checked = false;
+                modeCashoutActive = false;
+                modeFinalActive = false;
+                inputBetCashout.value = '0.00';
+                inputBetFinal.value = '0.00';
+                syncBetToggles('all');
+                betConfirmed = false;
+            }
+            applyBetConfigUI();
+        }
+
+        function startLobbyTimer() {
+            isInLobby = true;
+            isPlaying = false;
+            inCutScene = false;
+            roundSettled = false;
+            userDidCashout = false;
+            hideCashoutLocked();
+            winningSide = null;
+            roundDuelPace = 1;
+            roundWobblePhase = 0;
+            roundCutStyle = 0;
+            lobbyProgress = 0;
+            cutTimeCounter = 0;
+            slowMoTimer = 0;
+            showExplosion = false;
+            explosionParticles = [];
+            cutLineAnchorA = null;
+            cutLineAnchorB = null;
+            lobbyDurationTotal = getLobbyDuration();
+            lobbyTimeLeft = lobbyDurationTotal;
+            lobbyProgress = 0;
+
+            restoreLastBetForLobby();
+            resetWinnersBoardForLobby();
+            hasBetInRound = false;
+            runningModeCashout = false;
+            runningModeFinal = false;
+
+            setLobbyControlsEnabled(true);
+            btnStatus.style.display = 'block';
+            btnCashout.style.display = 'none';
+            btnCashout.classList.remove('active-cashout');
+            hideCashoutUI();
+            canvas.classList.remove('can-cashout');
+
+            checkValidation();
+            multiplierEl.textContent = lobbyTimeLeft.toFixed(1) + 's';
+            statusEl.textContent = 'Garotos empinar... ' + Math.ceil(lobbyTimeLeft) + 's para apostar!';
+            statusEl.style.color = '#ffcc00';
+            updateControlsPhase();
+        }
+
+        function startRound() {
+            if (!isBetConfigValid()) betConfirmed = false;
+            hasBetInRound = betConfirmed && isBetConfigValid();
+
+            if (hasBetInRound) {
+                const bets = getBetValues();
+                runningCashoutBet = bets.cashout;
+                runningFinalBet = bets.final;
+                runningModeCashout = runningCashoutBet > 0;
+                runningModeFinal = runningFinalBet > 0;
+                balance -= runningCashoutBet + runningFinalBet;
+                updateWalletDisplay();
+            } else {
+                runningCashoutBet = 0;
+                runningFinalBet = 0;
+                runningModeCashout = false;
+                runningModeFinal = false;
+            }
+
+            showExplosion = false;
+            explosionParticles = [];
+            cutTimeCounter = 0;
+            isPlaying = true;
+            isInLobby = false;
+            currentMultiplier = 1;
+            time = 0;
+
+            const outcome = generateRoundOutcome();
+            crashPoint = outcome.crashPoint;
+            winningSide = outcome.winner;
+            roundId = outcome.roundId;
+            roundDuelPace = outcome.duelPace;
+            roundWobblePhase = outcome.wobblePhase;
+            roundCutStyle = outcome.cutStyle;
+
+            roundWinners = [];
+            generateSimRoomBets();
+            renderWinnersBoard([]);
+
+            btnStatus.style.display = 'none';
+            setLobbyControlsEnabled(false);
+
+            if (runningModeCashout) {
+                updateControlsPhase();
+                statusEl.textContent = 'RELO CORRENDO! Toque SACAR abaixo';
+            } else if (hasBetInRound && runningModeFinal) {
+                statusEl.textContent = 'DUELO EM ANDAMENTO! Sua pipa precisa vencer';
+            } else {
+                statusEl.textContent = 'ASSISTINDO O DUELO';
+            }
+            statusEl.style.color = '#ffcc00';
+            initAudio();
+            startWind();
+        }
+
+        function hideCashoutLocked() {
+            cashoutMultiplier = null;
+            cashoutLockedEl.textContent = '';
+            cashoutLockedEl.classList.remove('visible');
+        }
+
+        function showCashoutLocked(mult) {
+            cashoutMultiplier = mult;
+            cashoutLockedEl.textContent = 'Ganhou em ' + formatMultiplier(mult) + 'x';
+            cashoutLockedEl.classList.add('visible');
+        }
+
+        function showCashoutUI() {}
+
+        function hideCashoutUI() {}
+
+        function updateRound(dt) {
+            const progress = getDuelProgress();
+            const pace = roundDuelPace || 1;
+            const speedFactor = (0.75 + progress * (1.35 + roundCutStyle * 0.35)) * pace;
+            const inc = ((0.0018 + progress * (0.0025 + roundCutStyle * 0.0015)) * speedFactor) +
+                currentMultiplier * (0.0008 + roundCutStyle * 0.0006) * speedFactor;
+            currentMultiplier += inc;
+
+            multiplierEl.textContent = formatMultiplier(currentMultiplier) + 'x';
+            updateCashoutButtons();
+            updateSimWinnersLive();
+
+            if (currentMultiplier >= crashPoint) {
+                currentMultiplier = crashPoint;
+                isPlaying = false;
+                triggerVisualCut();
+            }
+        }
+
+        function updateLobby(dt) {
+            lobbyTimeLeft -= dt;
+            lobbyProgress = Math.min(1, Math.max(0, 1 - lobbyTimeLeft / lobbyDurationTotal));
+
+            if (lobbyTimeLeft <= 0) {
+                lobbyTimeLeft = 0;
+                lobbyProgress = 1;
+                startRound();
+                return;
+            }
+            multiplierEl.textContent = lobbyTimeLeft.toFixed(1) + 's';
+            if (betConfirmed && isBetConfigValid()) {
+                statusEl.textContent = 'Aposta ativa! ' + Math.ceil(lobbyTimeLeft) + 's restantes';
+            } else {
+                statusEl.textContent = 'Garotos empinar... ' + Math.ceil(lobbyTimeLeft) + 's para apostar!';
+            }
+            statusEl.style.color = betConfirmed && isBetConfigValid() ? '#2ecc71' : '#ffcc00';
+        }
+
+        window.cashout = function () {
+            if (!canCashoutNow()) return;
+            userDidCashout = true;
+            showCashoutLocked(currentMultiplier);
+            const payout = runningCashoutBet * currentMultiplier;
+            balance += payout;
+            updateWalletDisplay();
+            playCashoutSound();
+            pushRoundWinner({
+                name: 'Voc\u00ea',
+                bet: runningCashoutBet,
+                type: 'C',
+                mult: currentMultiplier,
+                payout: payout,
+                side: selectedSide,
+                isPlayer: true
+            });
+            updateControlsPhase();
+            refreshWinnersBoardLive();
+
+            if (runningModeFinal && runningFinalBet > 0) {
+                statusEl.textContent = 'CASHOUT! +' + payout.toFixed(2) + ' - duelo GANHADOR continua...';
+            } else {
+                statusEl.textContent = 'GANHOU! Garantiu R$ ' + payout.toFixed(2);
+            }
+            statusEl.style.color = '#2ecc71';
+        };
+
+        canvas.addEventListener('click', function () { if (canCashoutNow()) cashout(); });
+        canvas.addEventListener('touchstart', function (e) {
+            if (!canCashoutNow()) return;
+            e.preventDefault();
+            cashout();
+        }, { passive: false });
+
+        function triggerVisualCut() {
+            inCutScene = true;
+            slowMoTimer = CONFIG.SLOWMO_DURATION;
+            showExplosion = true;
+            hideCashoutUI();
+            playCutSound();
+            cutLineAnchorA = { x: kiteA.x, y: kiteA.y };
+            cutLineAnchorB = { x: kiteB.x, y: kiteB.y };
+
+            multiplierEl.textContent = formatMultiplier(crashPoint) + 'x';
+            if (userDidCashout && cashoutMultiplier !== null) {
+                cashoutLockedEl.textContent = 'Ganhou em ' + formatMultiplier(cashoutMultiplier) + 'x';
+                cashoutLockedEl.classList.add('visible');
+            }
+            addStatRecord(crashPoint, winningSide);
+            finalizeWinnersBoard();
+
+            for (let i = 0; i < 40; i++) {
+                explosionParticles.push({
+                    x: battleX, y: battleY,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: (Math.random() - 0.5) * 14,
+                    alpha: 1,
+                    size: 1.5 + Math.random() * 2
+                });
+            }
+        }
+
+        function updateCutScene(dt) {
+            const timeScale = slowMoTimer > 0 ? CONFIG.SLOWMO_SCALE : 1;
+            if (slowMoTimer > 0) slowMoTimer -= dt;
+            const scaled = dt * timeScale;
+            cutTimeCounter += scaled;
+            sparkPhase += scaled * 12;
+
+            explosionParticles.forEach(p => {
+                p.x += p.vx * scaled * 60;
+                p.y += p.vy * scaled * 60;
+                p.alpha -= 0.025 * scaled * 60;
+            });
+
+            if (cutTimeCounter >= 2.5 && !roundSettled) {
+                inCutScene = false;
+                roundSettled = true;
+                finishRound();
+            }
+        }
+
+        function applyPlayerCashoutPipaBonus() {
+            if (!hasBetInRound || !userDidCashout || !runningModeCashout || runningCashoutBet <= 0) return 0;
+            if (selectedSide !== winningSide || cashoutMultiplier === null) return 0;
+            const bonusExtra = runningCashoutBet * cashoutMultiplier * (CONFIG.CASHOUT_PIPA_WIN_BONUS - 1);
+            if (bonusExtra <= 0) return 0;
+            balance += bonusExtra;
+            updateWalletDisplay();
+            roundWinners.forEach(function (w) {
+                if (w.isPlayer && w.type === 'C') {
+                    w.payout += bonusExtra;
+                    w.mult = cashoutMultiplier * CONFIG.CASHOUT_PIPA_WIN_BONUS;
+                }
+            });
+            lastRoundWinnersTop = getTopRoundWinners(CONFIG.WINNERS_TOP);
+            renderWinnersBoard(lastRoundWinnersTop);
+            return bonusExtra;
+        }
+
+        function finishRound() {
+            resetInterfaceAfterRound();
+            const pipaBonus = applyPlayerCashoutPipaBonus();
+            const pipaTxt = winningSide === 'blue' ? 'AZUL' : 'VERMELHA';
+            const ganhouDuelo = selectedSide === winningSide;
+
+            if (!hasBetInRound) {
+                statusEl.textContent = 'Fim! Pipa ' + pipaTxt + ' cortou em ' + formatMultiplier(crashPoint) + 'x!';
+                statusEl.style.color = '#fff';
+            } else {
+                let msg = '';
+                if (runningModeFinal && runningFinalBet > 0) {
+                    if (ganhouDuelo) {
+                        const payout = runningFinalBet * CONFIG.GANHADOR_ODDS;
+                        balance += payout;
+                        updateWalletDisplay();
+                        if (runningModeCashout && userDidCashout) {
+                            const cashPayout = runningCashoutBet * (cashoutMultiplier || 1);
+                            const bonusTxt = pipaBonus > 0 ? ' + Bonus pipa R$' + pipaBonus.toFixed(2) : '';
+                            msg = 'DUPLO GREEN! Cashout R$' + cashPayout.toFixed(2) + bonusTxt + ' + Ganhador R$' + payout.toFixed(2);
+                        } else {
+                            msg = 'VITORIA! Pipa ' + pipaTxt + ' cortou! +' + payout.toFixed(2);
+                        }
+                        statusEl.style.color = '#28a745';
+                    } else {
+                        msg = userDidCashout
+                            ? 'Pipa cortada, mas seu Cashout está salvo!'
+                            : 'CORTADO! Perdeu R$ ' + runningFinalBet.toFixed(2);
+                        statusEl.style.color = userDidCashout ? '#2ecc71' : '#dc3545';
+                    }
+                } else if (userDidCashout) {
+                    if (pipaBonus > 0) {
+                        const cashPayout = runningCashoutBet * (cashoutMultiplier || 1);
+                        msg = 'BONUS PIPA! Cashout R$' + cashPayout.toFixed(2) + ' + R$' + pipaBonus.toFixed(2) + ' (x' + CONFIG.CASHOUT_PIPA_WIN_BONUS + '). Pipa ' + pipaTxt + ' venceu!';
+                    } else {
+                        msg = 'Duelo encerrado! Pipa ' + pipaTxt + ' venceu em ' + formatMultiplier(crashPoint) + 'x';
+                    }
+                    statusEl.style.color = '#2ecc71';
+                } else {
+                    msg = 'RODOOOOU em ' + formatMultiplier(crashPoint) + 'x! Perdeu R$ ' + runningCashoutBet.toFixed(2);
+                    statusEl.style.color = '#dc3545';
+                }
+                statusEl.textContent = msg;
+            }
+            setTimeout(startLobbyTimer, 2800);
+        }
+
+        function addStatRecord(mult, winner) {
+            gameHistory.unshift({ multiplier: mult, winner });
+            historyContainer.innerHTML = '';
+            gameHistory.slice(0, 12).forEach(function (item, index) {
+                if (index > 0) {
+                    const sep = document.createElement('span');
+                    sep.className = 'duel-separator';
+                    sep.textContent = '|';
+                    historyContainer.appendChild(sep);
+                }
+                const badge = document.createElement('span');
+                badge.className = 'duel-item ' + (item.winner === 'blue' ? 'duel-blue' : 'duel-red');
+                badge.textContent = (item.winner === 'blue' ? 'B' : 'V') + '-' + item.multiplier.toFixed(1) + 'x';
+                historyContainer.appendChild(badge);
+            });
+        }
+
+        function resetInterfaceAfterRound() {
+            btnStatus.style.display = 'block';
+            hideCashoutUI();
+        }
+
+        function garotoLocalToWorld(g, face, lean, lx, ly) {
+            const rx = lx * Math.cos(lean) - ly * Math.sin(lean);
+            const ry = lx * Math.sin(lean) + ly * Math.cos(lean);
+            return {
+                x: g.footX + face * rx,
+                y: g.footY + ry
+            };
+        }
+
+        function getSideReelAmount(side) {
+            if (!winningSide) return 0;
+            const lost = (side === 'left' && winningSide === 'red') || (side === 'right' && winningSide === 'blue');
+            if (!lost) return 0;
+            if (inCutScene) return Math.min(1, 0.25 + cutTimeCounter / 1.2);
+            if (roundSettled) return 1;
+            return 0;
+        }
+
+        function getGarotoPose(g, side, progress, reelAmount) {
+            reelAmount = reelAmount || 0;
+            const face = side === 'left' ? 1 : -1;
+            const t = Math.min(1, Math.max(0, progress));
+            const sway = Math.sin(time * 4.2) * 0.04 * (1 - t * 0.45) * (1 - reelAmount * 0.85);
+            const pull = Math.sin(time * 4.2 + 1.1) * 0.05 * (1 - t * 0.35) * (1 - reelAmount * 0.9);
+            let lean = -0.3 - pull - t * 0.11 + sway;
+            const shoulder = { x: 5, y: -30 };
+
+            const upperLen = 9 + t * 2;
+            const foreLen = 12 + t * 3.5;
+            const upperAngle = -1.18 - t * 0.34 - pull * 0.26;
+            const elbowAngle = upperAngle + 0.58 + t * 0.1;
+
+            const elbowLocal = {
+                x: shoulder.x + Math.cos(upperAngle) * upperLen,
+                y: shoulder.y + Math.sin(upperAngle) * upperLen
+            };
+            const handLocal = {
+                x: elbowLocal.x + Math.cos(elbowAngle) * foreLen,
+                y: elbowLocal.y + Math.sin(elbowAngle) * foreLen
+            };
+
+            const supportUpperLen = 7;
+            const supportForeLen = 6;
+            const supportUpperAngle = 0.72 + pull * 0.12;
+            const supportElbowAngle = supportUpperAngle - 0.48;
+            const supportElbowLocal = {
+                x: shoulder.x + Math.cos(supportUpperAngle) * supportUpperLen,
+                y: shoulder.y + Math.sin(supportUpperAngle) * supportUpperLen + 2
+            };
+            const supportHandLocal = {
+                x: supportElbowLocal.x + Math.cos(supportElbowAngle) * supportForeLen,
+                y: supportElbowLocal.y + Math.sin(supportElbowAngle) * supportForeLen + 2
+            };
+
+            let finalUpperAngle = upperAngle;
+            let finalElbowAngle = elbowAngle;
+            let finalForeLen = foreLen;
+            let finalElbowLocal = elbowLocal;
+
+            if (reelAmount > 0.001) {
+                const crank = Math.sin(time * 14) * 0.3 * Math.min(1, reelAmount * 1.15);
+                const targetUpper = 0.48 + crank * 0.06;
+                const targetFore = 4.2;
+                const targetElbow = targetUpper + 0.92 + crank;
+                finalUpperAngle = upperAngle + (targetUpper - upperAngle) * reelAmount;
+                finalElbowAngle = elbowAngle + (targetElbow - elbowAngle) * reelAmount;
+                finalForeLen = foreLen + (targetFore - foreLen) * reelAmount;
+                finalElbowLocal = {
+                    x: shoulder.x + Math.cos(finalUpperAngle) * upperLen,
+                    y: shoulder.y + Math.sin(finalUpperAngle) * upperLen
+                };
+                lean = lean + reelAmount * 0.07;
+            }
+
+            const finalHandLocal = {
+                x: finalElbowLocal.x + Math.cos(finalElbowAngle) * finalForeLen,
+                y: finalElbowLocal.y + Math.sin(finalElbowAngle) * finalForeLen
+            };
+
+            const hand = garotoLocalToWorld(g, face, lean, finalHandLocal.x, finalHandLocal.y);
+            const supportHand = garotoLocalToWorld(g, face, lean, supportHandLocal.x, supportHandLocal.y);
+
+            return {
+                face, lean, sway, pull, t,
+                handX: hand.x,
+                handY: hand.y,
+                supportHandX: supportHand.x,
+                supportHandY: supportHand.y,
+                shoulder,
+                upperLen, foreLen: finalForeLen, upperAngle: finalUpperAngle, elbowAngle: finalElbowAngle,
+                elbowLocal: finalElbowLocal, supportUpperLen, supportForeLen,
+                supportUpperAngle, supportElbowAngle, supportElbowLocal
+            };
+        }
+
+        function drawGarotoArmSegment(fromX, fromY, angle, length, thickness, fill, stroke, lineW) {
+            ctx.save();
+            ctx.translate(fromX, fromY);
+            ctx.rotate(angle);
+            strokeLimb(function () {
+                capsulePath(length, thickness);
+            }, fill, stroke, lineW);
+            ctx.restore();
+        }
+
+        function strokeLimb(pathFn, fill, stroke, lineW) {
+            ctx.beginPath();
+            pathFn();
+            ctx.fillStyle = fill;
+            ctx.fill();
+            if (stroke) {
+                ctx.strokeStyle = stroke;
+                ctx.lineWidth = lineW || 0.6;
+                ctx.stroke();
+            }
+        }
+
+        function capsulePath(length, thickness) {
+            const r = thickness / 2;
+            ctx.moveTo(0, -r);
+            ctx.lineTo(length, -r);
+            ctx.arc(length, 0, r, -Math.PI / 2, Math.PI / 2);
+            ctx.lineTo(0, r);
+            ctx.arc(0, 0, r, Math.PI / 2, -Math.PI / 2);
+            ctx.closePath();
+        }
+
+        function drawGaroto(g, side, progress, accent, reelAmount) {
+            const p = getGarotoPose(g, side, progress, reelAmount || 0);
+            const face = p.face;
+            const rim = 'rgba(255, 210, 170, 0.18)';
+            const skin = '#b88255';
+            const skinDark = '#8a5a32';
+            const shirt = accent.shirt;
+            const shirtDark = accent.shirtDark;
+            const shorts = '#6b4528';
+            const shoe = '#2e2218';
+
+            ctx.save();
+            ctx.translate(g.footX, g.footY);
+
+            ctx.fillStyle = 'rgba(0,0,0,0.28)';
+            ctx.beginPath();
+            ctx.ellipse(face * 5, 2, 14 + p.t * 1.5, 3.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.scale(face, 1);
+            ctx.rotate(p.lean);
+
+            strokeLimb(function () {
+                ctx.moveTo(-5, 0);
+                ctx.quadraticCurveTo(-8, 6, -7, 14);
+                ctx.lineTo(-3, 14);
+                ctx.quadraticCurveTo(-2, 6, 1, 0);
+                ctx.closePath();
+            }, shoe);
+
+            strokeLimb(function () {
+                ctx.moveTo(2, 0);
+                ctx.quadraticCurveTo(8, -1, 10, 12);
+                ctx.lineTo(6, 13);
+                ctx.quadraticCurveTo(4, 5, 1, 0);
+                ctx.closePath();
+            }, shoe);
+
+            strokeLimb(function () {
+                ctx.moveTo(-7, -1);
+                ctx.lineTo(9, -1);
+                ctx.lineTo(8, 9);
+                ctx.lineTo(-6, 9);
+                ctx.closePath();
+            }, shorts, rim, 0.5);
+
+            drawGarotoArmSegment(
+                p.shoulder.x, p.shoulder.y,
+                p.supportUpperAngle, p.supportUpperLen,
+                3.8, skin, rim, 0.35
+            );
+            drawGarotoArmSegment(
+                p.supportElbowLocal.x, p.supportElbowLocal.y,
+                p.supportElbowAngle, p.supportForeLen,
+                3.4, skin, rim, 0.35
+            );
+            ctx.save();
+            ctx.translate(p.supportElbowLocal.x, p.supportElbowLocal.y);
+            ctx.rotate(p.supportElbowAngle);
+            ctx.beginPath();
+            ctx.arc(p.supportForeLen, 0, 2.3, 0, Math.PI * 2);
+            ctx.fillStyle = skinDark;
+            ctx.fill();
+            ctx.restore();
+
+            strokeLimb(function () {
+                ctx.moveTo(-6, -9);
+                ctx.quadraticCurveTo(0, -11, 7, -9);
+                ctx.lineTo(9, -30);
+                ctx.quadraticCurveTo(1, -33, -7, -30);
+                ctx.closePath();
+            }, shirt, rim, 0.6);
+
+            strokeLimb(function () {
+                ctx.moveTo(-2, -30);
+                ctx.quadraticCurveTo(0, -28, 2, -30);
+                ctx.lineTo(2, -34);
+                ctx.quadraticCurveTo(0, -35, -2, -34);
+                ctx.closePath();
+            }, skin);
+
+            strokeLimb(function () {
+                ctx.ellipse(1, -41, 7, 8, 0.06, 0, Math.PI * 2);
+            }, skin, rim, 0.5);
+
+            ctx.fillStyle = skinDark;
+            ctx.beginPath();
+            ctx.moveTo(-2, -47);
+            ctx.quadraticCurveTo(3, -50, 7, -45);
+            ctx.quadraticCurveTo(5, -40, -1, -41);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = shirtDark;
+            ctx.beginPath();
+            ctx.moveTo(-4, -30);
+            ctx.lineTo(0, -27);
+            ctx.lineTo(4, -30);
+            ctx.lineTo(3, -33);
+            ctx.lineTo(-3, -33);
+            ctx.closePath();
+            ctx.fill();
+
+            drawGarotoArmSegment(
+                p.shoulder.x, p.shoulder.y,
+                p.upperAngle, p.upperLen,
+                4.2, skin, rim, 0.4
+            );
+            ctx.save();
+            ctx.translate(p.shoulder.x, p.shoulder.y);
+            ctx.rotate(p.upperAngle);
+            strokeLimb(function () {
+                ctx.rect(1, -4.5, p.upperLen * 0.52, 9);
+            }, skinDark, null, 0);
+            ctx.restore();
+
+            drawGarotoArmSegment(
+                p.elbowLocal.x, p.elbowLocal.y,
+                p.elbowAngle, p.foreLen,
+                3.6, skin, rim, 0.4
+            );
+            ctx.save();
+            ctx.translate(p.elbowLocal.x, p.elbowLocal.y);
+            ctx.rotate(p.elbowAngle);
+            ctx.beginPath();
+            ctx.arc(p.foreLen, 0, 2.5, 0, Math.PI * 2);
+            ctx.fillStyle = skinDark;
+            ctx.fill();
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        function drawGarotos() {
+            const prog = isInLobby ? lobbyProgress : 1;
+            const reelL = getSideReelAmount('left');
+            const reelR = getSideReelAmount('right');
+            drawGaroto(GAROTO_LEFT, 'left', prog, {
+                shirt: kiteA.color,
+                shirtDark: '#0d6aad'
+            }, reelL);
+            drawGaroto(GAROTO_RIGHT, 'right', prog, {
+                shirt: kiteB.color,
+                shirtDark: '#b91c1c'
+            }, reelR);
+        }
+
+        function getGarotoLineAnchors() {
+            const prog = isInLobby ? lobbyProgress : 1;
+            const poseL = getGarotoPose(GAROTO_LEFT, 'left', prog, getSideReelAmount('left'));
+            const poseR = getGarotoPose(GAROTO_RIGHT, 'right', prog, getSideReelAmount('right'));
+            return { poseL, poseR };
+        }
+
+        function drawLineCoil(hx, hy, side, reelAmount) {
+            const loops = Math.min(2, Math.floor(reelAmount * 2.5));
+            if (loops < 1) return;
+            const dir = side === 'left' ? 1 : -1;
+            ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+            ctx.lineWidth = 0.55;
+            for (let i = 0; i < loops; i++) {
+                const r = 1.4 + i * 0.9;
+                const cx = hx + dir * (1.5 + i * 1.2);
+                const cy = hy - 2 - i * 1.1;
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0.2, Math.PI * 1.6);
+                ctx.stroke();
+            }
+        }
+
+        function drawLinhaReel(baseX, baseY, side, reelAmount, anchorX, anchorY) {
+            if (reelAmount >= 0.97) return;
+
+            const grad = ctx.createLinearGradient(baseX, baseY, anchorX, anchorY);
+            grad.addColorStop(0, 'rgba(255,248,220,0.5)');
+            grad.addColorStop(1, 'rgba(230,240,255,0.7)');
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = 0.65;
+
+            const remain = Math.max(0, 1 - reelAmount * 0.97);
+            const endX = baseX + (anchorX - baseX) * remain * 0.55;
+            const endY = baseY + (anchorY - baseY) * remain * 0.55;
+
+            ctx.beginPath();
+            ctx.moveTo(baseX, baseY);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+
+            if (reelAmount > 0.62) {
+                drawLineCoil(baseX, baseY, side, reelAmount);
+            }
+        }
+
+        function drawLinha(baseX, baseY, targetX, targetY, mode) {
+            const grad = ctx.createLinearGradient(baseX, baseY, targetX, targetY);
+            grad.addColorStop(0, 'rgba(255,248,220,0.55)');
+            grad.addColorStop(0.5, 'rgba(255,255,255,0.85)');
+            grad.addColorStop(1, 'rgba(230,240,255,0.95)');
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = mode === 'cut' ? 1 : 1.5;
+            ctx.beginPath();
+            ctx.moveTo(baseX, baseY);
+            if (mode === 'curved') {
+                const wobble = Math.sin(time * 7) * 4;
+                ctx.quadraticCurveTo(battleX + wobble, battleY + 10, targetX, targetY);
+            } else if (mode === 'cut-left') {
+                const w = Math.sin(cutTimeCounter * 8) * 30;
+                ctx.quadraticCurveTo(battleX / 2 + w, battleY + 120, battleX - 80, battleY + 180);
+            } else if (mode === 'cut-right') {
+                const w = Math.cos(cutTimeCounter * 8) * 30;
+                ctx.quadraticCurveTo((baseX + battleX) / 2 + w, battleY + 120, battleX + 80, battleY + 180);
+            } else {
+                ctx.lineTo(targetX, targetY);
+            }
+            ctx.stroke();
+        }
+
+        function drawBattleSpark() {
+            const pulse = 0.7 + Math.sin(sparkPhase) * 0.3;
+            const r = 7 * pulse;
+            ctx.beginPath();
+            ctx.arc(battleX, battleY, r, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255,204,0,${0.6 + pulse * 0.4})`;
+            ctx.shadowBlur = 18 * pulse;
+            ctx.shadowColor = '#ffcc00';
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        function updateKitePositions() {
+            const balancoA = Math.sin(time * 5) * 2;
+            const balancoB = Math.cos(time * 5) * 2;
+            let rotA = 0, rotB = 0, scaleA = 1, scaleB = 1, alphaA = 1, alphaB = 1;
+            const garotoProg = isInLobby ? lobbyProgress : 1;
+            const poseL = getGarotoPose(GAROTO_LEFT, 'left', garotoProg);
+            const poseR = getGarotoPose(GAROTO_RIGHT, 'right', garotoProg);
+
+            if (isInLobby) {
+                battleX = 400;
+                battleY = 110;
+                const ease = getLobbyEase(lobbyProgress);
+                const pull = Math.sin(time * 4) * 3 * (1 - ease);
+
+                kiteA.x = poseL.handX + (KITE_LOBBY_A_END.x - poseL.handX) * ease + pull;
+                kiteA.y = poseL.handY + (KITE_LOBBY_A_END.y - poseL.handY) * ease - ease * 14;
+                kiteB.x = poseR.handX + (KITE_LOBBY_B_END.x - poseR.handX) * ease - pull;
+                kiteB.y = poseR.handY + (KITE_LOBBY_B_END.y - poseR.handY) * ease - ease * 14;
+
+                rotA = 0.55 - ease * 0.2 + Math.sin(time * 3) * 0.03 * (1 - ease);
+                rotB = -0.55 + ease * 0.2 - Math.sin(time * 3) * 0.03 * (1 - ease);
+            } else if (roundSettled && winningSide) {
+                const v = time * 2.5;
+                battleX = 400 + Math.sin(v * 0.15) * 5;
+                battleY = 108 + Math.sin(v * 0.2) * 3;
+
+                if (winningSide === 'blue') {
+                    kiteA.x = battleX + 40 + Math.sin(v) * 12;
+                    kiteA.y = battleY - 16 + Math.sin(v * 0.8) * 6;
+                    rotA = -0.1 + Math.sin(v) * 0.06;
+                    alphaA = 1;
+                    scaleA = 1;
+                    alphaB = 0;
+                    scaleB = 0;
+                    rotB = 0;
+                } else {
+                    kiteB.x = battleX - 40 + Math.sin(v) * 12;
+                    kiteB.y = battleY - 16 + Math.sin(v * 0.8) * 6;
+                    rotB = 0.1 + Math.sin(v) * 0.06;
+                    alphaB = 1;
+                    scaleB = 1;
+                    alphaA = 0;
+                    scaleA = 0;
+                    rotA = 0;
+                }
+            } else {
+                const duelSpeed = (isPlaying ? 8 : 4) * (roundDuelPace || 1);
+                const v = time * duelSpeed + roundWobblePhase;
+                const crossFreq = 0.78 + roundCutStyle * 0.09;
+                const crossVal = Math.sin(v * crossFreq);
+                const crossAmp = 40 + roundCutStyle * 14;
+                const layerWave = Math.cos(v * crossFreq);
+                const nearCross = 1 - Math.abs(crossVal);
+
+                battleX = 400 + Math.sin(v * (0.16 + roundCutStyle * 0.06)) * (5 + roundCutStyle * 4);
+                battleY = 108 + Math.cos(v * (0.11 + roundCutStyle * 0.05)) * (4 + roundCutStyle * 3);
+
+                const wobble = Math.sin(v * (1.05 + roundCutStyle * 0.35)) * (6 + roundCutStyle * 6);
+                const weaveY = Math.sin(v * 1.35) * (5 + roundCutStyle * 3);
+
+                kiteA.x = battleX + crossVal * crossAmp + wobble * 0.22;
+                kiteA.y = battleY - 16 - layerWave * (7 + nearCross * 5) + weaveY * 0.55;
+
+                kiteB.x = battleX - crossVal * crossAmp - wobble * 0.22;
+                kiteB.y = battleY + 4 + layerWave * (7 + nearCross * 5) - weaveY * 0.45;
+
+                rotA = -0.1 + crossVal * 0.44 + Math.sin(v * 1.2) * 0.12;
+                rotB = 0.1 - crossVal * 0.44 - Math.sin(v * 1.2) * 0.12;
+
+                if (inCutScene && cutTimeCounter > 0) {
+                    const cutSpeed = 2.2 + roundCutStyle * 1.6;
+                    if (winningSide === 'red') {
+                        kiteA.x -= cutTimeCounter * cutSpeed;
+                        kiteA.y -= 4 - cutTimeCounter * 5;
+                        rotA += cutTimeCounter * 0.2;
+                        scaleA = Math.max(0, 1 - cutTimeCounter / 1.4);
+                        alphaA = Math.max(0, 1 - cutTimeCounter / 1.6);
+                    }
+                    if (winningSide === 'blue') {
+                        kiteB.x += cutTimeCounter * cutSpeed;
+                        kiteB.y -= 4 - cutTimeCounter * 5;
+                        rotB -= cutTimeCounter * 0.2;
+                        scaleB = Math.max(0, 1 - cutTimeCounter / 1.4);
+                        alphaB = Math.max(0, 1 - cutTimeCounter / 1.6);
+                    }
+                }
+            }
+
+            return {
+                posA: { x: kiteA.x + balancoA * 0.5, y: kiteA.y + balancoA * 0.5 },
+                posB: { x: kiteB.x + balancoB * 0.5, y: kiteB.y - balancoB * 0.5 },
+                rotA, rotB, scaleA, scaleB, alphaA, alphaB
+            };
+        }
+
+        function drawRoofLedge() {
+            const grad = ctx.createLinearGradient(0, 392, 0, 420);
+            grad.addColorStop(0, 'rgba(35,28,22,0.72)');
+            grad.addColorStop(1, 'rgba(12,10,8,0.92)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 392, canvas.width, 28);
+            ctx.strokeStyle = 'rgba(255,180,100,0.18)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, 392);
+            ctx.lineTo(canvas.width, 392);
+            ctx.stroke();
+        }
+
+        function drawKites(k) {
+            const drawA = function () {
+                drawKiteForm(k.posA.x, k.posA.y, kiteA, k.rotA, k.scaleA, k.alphaA);
+            };
+            const drawB = function () {
+                drawKiteForm(k.posB.x, k.posB.y, kiteB, k.rotB, k.scaleB, k.alphaB);
+            };
+            if (k.posA.y <= k.posB.y) {
+                drawA();
+                drawB();
+            } else {
+                drawB();
+                drawA();
+            }
+        }
+
+        function getKiteDrawScale(scale) {
+            return KITE_DRAW_SCALE * scale;
+        }
+
+        function getKiteLineAnchor(x, y, rotation, scale) {
+            const s = getKiteDrawScale(scale);
+            const g = getPipaGeometry(s);
+            const lx = g.bridle[0];
+            const ly = g.bridle[1];
+            const cos = Math.cos(rotation);
+            const sin = Math.sin(rotation);
+            return {
+                x: x + lx * cos - ly * sin,
+                y: y + lx * sin + ly * cos
+            };
+        }
+
+        function drawLines(k, poseL, poseR, lineMode) {
+            const lineAx = poseL.handX;
+            const lineAy = poseL.handY;
+            const lineBx = poseR.handX;
+            const lineBy = poseR.handY;
+            const anchorA = getKiteLineAnchor(k.posA.x, k.posA.y, k.rotA, k.scaleA);
+            const anchorB = getKiteLineAnchor(k.posB.x, k.posB.y, k.rotB, k.scaleB);
+            const reelL = getSideReelAmount('left');
+            const reelR = getSideReelAmount('right');
+            const cutAx = cutLineAnchorA ? cutLineAnchorA.x : battleX - 50;
+            const cutAy = cutLineAnchorA ? cutLineAnchorA.y : battleY;
+            const cutBx = cutLineAnchorB ? cutLineAnchorB.x : battleX + 50;
+            const cutBy = cutLineAnchorB ? cutLineAnchorB.y : battleY;
+
+            if (roundSettled && winningSide) {
+                if (winningSide === 'blue') {
+                    drawLinha(lineAx, lineAy, anchorA.x, anchorA.y, 'straight');
+                    if (reelR > 0) drawLinhaReel(lineBx, lineBy, 'right', reelR, cutBx, cutBy);
+                } else {
+                    drawLinha(lineBx, lineBy, anchorB.x, anchorB.y, 'straight');
+                    if (reelL > 0) drawLinhaReel(lineAx, lineAy, 'left', reelL, cutAx, cutAy);
+                }
+            } else if (reelL > 0) {
+                drawLinhaReel(lineAx, lineAy, 'left', reelL, cutAx, cutAy);
+            } else if (isPlaying || isInLobby || winningSide === 'blue' || (cutTimeCounter === 0 && userDidCashout)) {
+                drawLinha(lineAx, lineAy, anchorA.x, anchorA.y, lineMode);
+            }
+
+            if (!roundSettled) {
+                if (reelR > 0) {
+                    drawLinhaReel(lineBx, lineBy, 'right', reelR, cutBx, cutBy);
+                } else if (isPlaying || isInLobby || winningSide === 'red' || (cutTimeCounter === 0 && userDidCashout)) {
+                    drawLinha(lineBx, lineBy, anchorB.x, anchorB.y, lineMode);
+                }
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawBackgroundKites();
+            drawRoofLedge();
+
+            const k = updateKitePositions();
+            const { poseL, poseR } = getGarotoLineAnchors();
+            const lineMode = isPlaying || userDidCashout ? 'curved' : 'straight';
+
+            if (isInLobby) {
+                drawKites(k);
+                drawGarotos();
+                drawLines(k, poseL, poseR, lineMode);
+            } else {
+                drawKites(k);
+                drawGarotos();
+                drawLines(k, poseL, poseR, lineMode);
+
+                if (isPlaying || inCutScene) drawBattleSpark();
+
+                if (showExplosion) {
+                    explosionParticles.forEach(p => {
+                        if (p.alpha > 0) {
+                            ctx.fillStyle = `rgba(255,220,0,${p.alpha})`;
+                            ctx.beginPath();
+                            ctx.arc(p.x, p.y, p.size || 2.5, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    });
+                }
+            }
+        }
+        function hexToRgb(hex) {
+            const n = parseInt(hex.replace('#', ''), 16);
+            return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+        }
+        function adjustColor(hex, amount) {
+            const { r, g, b } = hexToRgb(hex);
+            const f = amount > 0 ? v => v + (255 - v) * amount : v => v + v * amount;
+            return '#' + [f(r), f(g), f(b)].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+        }
+
+        function getPipaGeometry(s) {
+            const halfTop = 36 * s;
+            const halfSide = 33 * s;
+            const topY = -44 * s;
+            const shoulderY = -5 * s;
+            const midY = 14 * s;
+            const bottomY = 42 * s;
+            const sparStub = 6.5 * s;
+            const noseLen = 9 * s;
+            const noseHalf = 3.8 * s;
+            const midT = (midY - shoulderY) / (bottomY - shoulderY);
+            const halfMid = halfSide * (1 - midT);
+            const sparTopY = topY - sparStub;
+            return {
+                topL: [-halfTop, topY],
+                topR: [halfTop, topY],
+                sideL: [-halfSide, shoulderY],
+                sideR: [halfSide, shoulderY],
+                bottom: [0, bottomY],
+                midY: midY,
+                crossL: [-halfMid, midY],
+                crossR: [halfMid, midY],
+                topCenter: [0, topY],
+                sparTop: [0, sparTopY],
+                noseL: [-noseHalf, sparTopY],
+                noseR: [noseHalf, sparTopY],
+                noseTip: [0, sparTopY - noseLen],
+                estiranteTop: [0, topY],
+                estiranteBottom: [0, bottomY],
+                bridle: [0, 5 * s]
+            };
+        }
+
+        function tracePipaSail(c, s) {
+            const g = getPipaGeometry(s);
+            c.beginPath();
+            c.moveTo(g.topL[0], g.topL[1]);
+            c.lineTo(g.topR[0], g.topR[1]);
+            c.lineTo(g.sideR[0], g.sideR[1]);
+            c.lineTo(g.bottom[0], g.bottom[1]);
+            c.lineTo(g.sideL[0], g.sideL[1]);
+            c.closePath();
+        }
+
+        function drawBackgroundKites() {
+            BACKGROUND_KITES.forEach(function (bk, idx) {
+                const pull = Math.sin(time * bk.pullSpeed + bk.phase) * bk.pullAmp;
+                const tug = Math.max(0, Math.sin(time * (bk.pullSpeed * 2.1) + bk.phase * 1.7)) * (bk.pullAmp * 0.55);
+                const swayX = Math.sin(time * bk.swaySpeed + bk.phase) * bk.swayX +
+                    Math.sin(time * bk.swaySpeed * 1.65 + bk.phase * 2.1) * (bk.swayX * 0.42);
+                const swayY = Math.sin(time * bk.swaySpeed * 0.88 + bk.phase * 1.25) * bk.swayY +
+                    Math.cos(time * 0.58 + bk.phase) * 2.5 - pull - tug;
+                const rot = bk.rot +
+                    Math.sin(time * 1.15 + bk.phase) * 0.1 +
+                    Math.sin(time * 2.35 + bk.phase * 0.6) * 0.045;
+                const breathe = 1 + Math.sin(time * 1.35 + bk.phase) * 0.045;
+                const x = bk.x + swayX;
+                const y = bk.y + swayY;
+                drawBackgroundKiteLine(x, y, bk);
+                drawBackgroundKiteSimple(x, y, bk, rot, bk.scale * breathe, idx);
+            });
+        }
+
+        function drawBackgroundKiteLine(x, y, bk) {
+            const wind = Math.sin(time * 1.25 + bk.phase) * 10 + Math.sin(time * 2.4 + bk.phase * 0.8) * 4;
+            const baseY = canvas.height + 6;
+            ctx.save();
+            ctx.globalAlpha = 0.14;
+            ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+            ctx.lineWidth = 0.55;
+            ctx.beginPath();
+            ctx.moveTo(x, y + 6);
+            ctx.quadraticCurveTo(x + wind * 0.25, y + (baseY - y) * 0.45, x + wind, baseY);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawBackgroundKiteSimple(x, y, bk, rotation, scale, sideId) {
+            const kite = {
+                color: bk.color,
+                sailAlpha: 0.54,
+                frameColor: '#b8956a',
+                rabiolaColor: bk.rabiolaColor,
+                borderTop: bk.borderTop,
+                borderSide: bk.borderSide
+            };
+            const s = KITE_DRAW_SCALE * scale;
+            const alpha = 0.44;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(x, y);
+            ctx.rotate(rotation);
+            drawPipaSail(ctx, kite, s);
+            ctx.globalAlpha = alpha * 0.7;
+            drawPipaFrame(ctx, kite, s);
+            drawPipaRabiola(ctx, kite, s, alpha * 0.92, sideId + 20);
+            ctx.restore();
+        }
+
+        function rgbaStr(hex, a) {
+            const { r, g, b } = hexToRgb(hex);
+            return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+        }
+
+        function drawPipaSail(c, kite, s) {
+            const g = getPipaGeometry(s);
+            tracePipaSail(c, s);
+            c.save();
+            c.clip();
+
+            c.fillStyle = rgbaStr(adjustColor(kite.color, 0.14), kite.sailAlpha);
+            c.fillRect(-38 * s, -48 * s, 38 * s, 94 * s);
+            c.fillStyle = rgbaStr(adjustColor(kite.color, -0.1), kite.sailAlpha);
+            c.fillRect(0, -48 * s, 38 * s, 94 * s);
+
+            [
+                { y0: -44 * s, y1: -16 * s, shade: 0.1 },
+                { y0: -16 * s, y1: 10 * s, shade: -0.18 },
+                { y0: 10 * s, y1: g.bottom[1], shade: 0.04 }
+            ].forEach(function (band) {
+                c.fillStyle = rgbaStr(adjustColor(kite.color, band.shade), kite.sailAlpha * 0.88);
+                c.fillRect(-35 * s, band.y0, 70 * s, band.y1 - band.y0);
+            });
+
+            c.strokeStyle = 'rgba(0,0,0,0.06)';
+            c.lineWidth = 0.7 * s;
+            c.beginPath();
+            c.moveTo(0, g.topL[1] + 1 * s);
+            c.lineTo(0, g.bottom[1] - 3 * s);
+            c.stroke();
+            c.beginPath();
+            c.moveTo(g.crossL[0], g.crossL[1]);
+            c.lineTo(g.crossR[0], g.crossR[1]);
+            c.stroke();
+
+            const shine = c.createLinearGradient(-22 * s, -42 * s, 18 * s, 36 * s);
+            shine.addColorStop(0, 'rgba(255,255,255,0.32)');
+            shine.addColorStop(0.45, 'rgba(255,255,255,0.07)');
+            shine.addColorStop(1, 'rgba(0,0,0,0.1)');
+            c.fillStyle = shine;
+            c.fillRect(-36 * s, -46 * s, 72 * s, 90 * s);
+            c.restore();
+
+            c.lineJoin = 'miter';
+            c.lineCap = 'butt';
+            c.strokeStyle = kite.borderTop;
+            c.lineWidth = 2.4 * s;
+            c.beginPath();
+            c.moveTo(g.topL[0], g.topL[1]);
+            c.lineTo(g.topR[0], g.topR[1]);
+            c.stroke();
+            c.strokeStyle = kite.borderSide;
+            c.lineWidth = 1.9 * s;
+            c.beginPath();
+            c.moveTo(g.topL[0], g.topL[1]);
+            c.lineTo(g.sideL[0], g.sideL[1]);
+            c.stroke();
+            c.beginPath();
+            c.moveTo(g.topR[0], g.topR[1]);
+            c.lineTo(g.sideR[0], g.sideR[1]);
+            c.stroke();
+        }
+
+        function drawPipaBiquinho(c, kite, s) {
+            const g = getPipaGeometry(s);
+            c.beginPath();
+            c.moveTo(g.noseL[0], g.noseL[1]);
+            c.lineTo(g.noseTip[0], g.noseTip[1]);
+            c.lineTo(g.noseR[0], g.noseR[1]);
+            c.closePath();
+            c.fillStyle = rgbaStr(kite.color, kite.sailAlpha);
+            c.fill();
+            c.strokeStyle = rgbaStr(adjustColor(kite.color, -0.22), kite.sailAlpha * 0.95);
+            c.lineWidth = 1 * s;
+            c.stroke();
+        }
+
+        function drawPipaFrame(c, kite, s) {
+            const g = getPipaGeometry(s);
+            const frameAlpha = kite.sailAlpha * 0.48;
+            const bamboo = rgbaStr(kite.frameColor, frameAlpha);
+            const bambooStrong = rgbaStr(kite.frameColor, Math.min(1, frameAlpha * 1.15));
+            const bambooSoft = rgbaStr(kite.frameColor, frameAlpha * 0.75);
+            c.lineCap = 'round';
+            c.lineJoin = 'round';
+
+            c.strokeStyle = bamboo;
+            c.lineWidth = 1.55 * s;
+            c.beginPath();
+            c.moveTo(g.topL[0], g.topL[1]);
+            c.lineTo(g.topR[0], g.topR[1]);
+            c.stroke();
+
+            c.strokeStyle = bamboo;
+            c.lineWidth = 1.85 * s;
+            c.beginPath();
+            c.moveTo(g.bottom[0], g.bottom[1]);
+            c.lineTo(g.topCenter[0], g.topCenter[1]);
+            c.stroke();
+
+            c.strokeStyle = bambooStrong;
+            c.lineWidth = 2 * s;
+            c.beginPath();
+            c.moveTo(g.topCenter[0], g.topCenter[1]);
+            c.lineTo(g.sparTop[0], g.sparTop[1]);
+            c.stroke();
+
+            c.strokeStyle = bambooSoft;
+            c.lineWidth = 1.35 * s;
+            c.beginPath();
+            c.moveTo(g.crossL[0], g.crossL[1]);
+            c.lineTo(g.crossR[0], g.crossR[1]);
+            c.stroke();
+
+            c.strokeStyle = bambooSoft;
+            c.lineWidth = 1.25 * s;
+            c.beginPath();
+            c.moveTo(g.sideL[0], g.sideL[1]);
+            c.lineTo(g.bottom[0], g.bottom[1]);
+            c.moveTo(g.sideR[0], g.sideR[1]);
+            c.lineTo(g.bottom[0], g.bottom[1]);
+            c.stroke();
+        }
+
+        function drawEstirante(c, s) {
+            const g = getPipaGeometry(s);
+            c.strokeStyle = 'rgba(255, 245, 220, 0.92)';
+            c.lineWidth = 0.9 * s;
+            c.lineCap = 'round';
+            c.beginPath();
+            c.moveTo(g.estiranteBottom[0], g.estiranteBottom[1]);
+            c.lineTo(g.estiranteTop[0], g.estiranteTop[1]);
+            c.stroke();
+            c.fillStyle = 'rgba(255, 250, 235, 0.95)';
+            c.beginPath();
+            c.arc(g.estiranteBottom[0], g.estiranteBottom[1], 1.4 * s, 0, Math.PI * 2);
+            c.fill();
+            c.beginPath();
+            c.arc(g.estiranteTop[0], g.estiranteTop[1], 1.3 * s, 0, Math.PI * 2);
+            c.fill();
+        }
+
+        function drawCabresto(c, s) {
+            const g = getPipaGeometry(s);
+            const bp = g.bridle;
+            c.strokeStyle = 'rgba(255,255,255,0.88)';
+            c.lineWidth = 0.95 * s;
+            c.lineCap = 'round';
+            c.beginPath();
+            c.moveTo(g.topL[0], g.topL[1]);
+            c.lineTo(bp[0], bp[1]);
+            c.lineTo(g.topR[0], g.topR[1]);
+            c.stroke();
+            c.fillStyle = 'rgba(255,255,255,0.9)';
+            c.beginPath();
+            c.arc(bp[0], bp[1], 2 * s, 0, Math.PI * 2);
+            c.fill();
+        }
+
+        function drawPipaRabiola(c, kite, s, alpha, sideId) {
+            const g = getPipaGeometry(s);
+            const startY = g.bottom[1];
+            const phase = time * 4.5 + sideId * 1.3;
+            const points = [{ x: 0, y: startY }];
+            let px = 0;
+            let py = startY;
+            for (let i = 1; i <= 16; i++) {
+                px += Math.sin(phase + i * 0.55) * (2.5 + (i / 16) * 3);
+                py += 4;
+                points.push({ x: px, y: py });
+            }
+
+            c.save();
+            for (let i = 0; i < 22; i++) {
+                const t = (i + 1) / 23;
+                const fIdx = t * (points.length - 1);
+                const i0 = Math.floor(fIdx);
+                const i1 = Math.min(points.length - 1, i0 + 1);
+                const f = fIdx - i0;
+                const bx = points[i0].x + (points[i1].x - points[i0].x) * f;
+                const by = points[i0].y + (points[i1].y - points[i0].y) * f;
+                const sway = Math.sin(phase + i * 0.4) * 1.5;
+                c.fillStyle = kite.rabiolaColor;
+                c.globalAlpha = alpha * (0.85 - i * 0.015);
+                c.fillRect(bx + sway - 1.8 * s, by - 1.1 * s, 3.6 * s, 2.2 * s);
+            }
+            c.restore();
+        }
+
+        function drawKiteForm(x, y, kite, rotation, scale, alpha) {
+            if (alpha <= 0 || scale <= 0) return;
+            const s = getKiteDrawScale(scale);
+            const sideId = kite === kiteA ? 0 : 1;
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(x, y);
+            ctx.rotate(rotation);
+
+            ctx.save();
+            ctx.translate(2.5 * s, 3 * s);
+            ctx.globalAlpha = alpha * 0.18;
+            tracePipaSail(ctx, s);
+            ctx.fillStyle = '#000';
+            ctx.fill();
+            ctx.restore();
+
+            drawPipaSail(ctx, kite, s);
+            drawPipaFrame(ctx, kite, s);
+            drawEstirante(ctx, s);
+            drawCabresto(ctx, s);
+            drawPipaBiquinho(ctx, kite, s);
+
+            const g = getPipaGeometry(s);
+            ctx.fillStyle = 'rgba(255,255,255,0.55)';
+            ctx.beginPath();
+            ctx.arc(g.bottom[0], g.bottom[1], 2.2 * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            drawPipaRabiola(ctx, kite, s, alpha, sideId);
+
+            ctx.restore();
+        }
+
+        // --- MAIN LOOP (requestAnimationFrame) ---
+        function gameLoop(timestamp) {
+            if (!lastFrameTime) lastFrameTime = timestamp;
+            let dt = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
+            lastFrameTime = timestamp;
+
+            time += dt;
+
+            if (isInLobby) updateLobby(dt);
+            else if (isPlaying) updateRound(dt);
+            else if (inCutScene) updateCutScene(dt);
+
+            draw();
+            animFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function startGame() {
+            updateWalletDisplay();
+            initWinnersBoard();
+            applyBetConfigUI();
+            syncBetToggles('all');
+            checkValidation();
+            startLobbyTimer();
+            animFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function initSplash(onComplete) {
+            const splash = document.getElementById('splash-screen');
+            if (!splash) {
+                onComplete();
+                return;
+            }
+
+            const video = document.getElementById('splash-video');
+            const fallback = document.getElementById('splash-fallback');
+            const skipBtn = document.getElementById('splash-skip');
+
+            if (fallback) fallback.textContent = CONFIG.SPLASH_COMPANY_NAME;
+
+            const alreadySeen = localStorage.getItem(SPLASH_STORAGE_KEY) === '1';
+            if (!CONFIG.SPLASH_EVERY_TIME && alreadySeen) {
+                splash.remove();
+                onComplete();
+                return;
+            }
+
+            document.body.classList.add('splash-active');
+            splash.setAttribute('aria-hidden', 'false');
+
+            let dismissed = false;
+            let safetyTimer = null;
+
+            function dismiss() {
+                if (dismissed) return;
+                dismissed = true;
+                if (safetyTimer) clearTimeout(safetyTimer);
+                try { video?.pause(); } catch (_) {}
+                splash.classList.add('splash-hide');
+                if (!CONFIG.SPLASH_EVERY_TIME) {
+                    try { localStorage.setItem(SPLASH_STORAGE_KEY, '1'); } catch (_) {}
+                }
+                setTimeout(() => {
+                    splash.remove();
+                    document.body.classList.remove('splash-active');
+                    onComplete();
+                }, 560);
+            }
+
+            function showVideoFallback() {
+                video?.classList.add('is-hidden');
+                fallback?.classList.add('is-visible');
+                if (safetyTimer) clearTimeout(safetyTimer);
+                safetyTimer = setTimeout(dismiss, 2200);
+            }
+
+            if (video) {
+                video.muted = CONFIG.SPLASH_VIDEO_MUTED;
+                video.src = CONFIG.SPLASH_VIDEO;
+                if (CONFIG.SPLASH_VIDEO_POSTER) video.poster = CONFIG.SPLASH_VIDEO_POSTER;
+                video.addEventListener('ended', dismiss);
+                video.addEventListener('error', showVideoFallback);
+                video.addEventListener('loadeddata', () => fallback?.classList.remove('is-visible'));
+            }
+
+            skipBtn?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                dismiss();
+            });
+
+            safetyTimer = setTimeout(dismiss, CONFIG.SPLASH_MAX_MS);
+
+            if (video) {
+                const playPromise = video.play();
+                if (playPromise && typeof playPromise.catch === 'function') {
+                    playPromise.catch(showVideoFallback);
+                }
+            } else {
+                showVideoFallback();
+            }
+        }
+
+        initSplash(startGame);
+    })();
+    </script>
+</body>
+</html>
